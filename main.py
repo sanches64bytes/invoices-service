@@ -7,6 +7,7 @@ from dataclasses import asdict
 from datetime import date, datetime
 from decimal import Decimal
 
+from repositories.nfces.proxy import ProxyConfig
 from services.nfce import NFCeQuery, consult_nfce
 
 
@@ -41,15 +42,24 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Emite o JSON em uma única linha.",
     )
+    parser.add_argument(
+        "--proxy",
+        action="append",
+        default=[],
+        metavar="URL",
+        help="Proxy da consulta; pode ser repetido para criar um pool de proxies.",
+    )
     return parser
 
 
 def run(args: argparse.Namespace) -> int:
     try:
+        proxies = tuple(ProxyConfig.from_url(value) for value in args.proxy)
         query = NFCeQuery.from_values(
             args.access_key,
             args.qr_code,
             fallback=args.fallback,
+            proxies=proxies,
         )
         invoice = consult_nfce(query)
     except Exception as exc:

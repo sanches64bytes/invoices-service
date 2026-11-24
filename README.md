@@ -23,6 +23,20 @@ invoice = repository.collect(access_key, qr_code=qr_code)
 O cliente renova a sessão em falhas transitórias e não registra chave de
 acesso, payload do QR Code, captcha ou corpo das respostas nos logs.
 
+### Proxies
+
+O repositório aceita um ou mais proxies HTTP/HTTPS por consulta. Quando há
+mais de um, eles são alternados entre as tentativas de renovação da sessão:
+
+```bash
+python main.py --qr-code "URL_OU_PAYLOAD" \
+  --proxy http://usuario:senha@proxy-1:8080 \
+  --proxy http://proxy-2:8080
+```
+
+O cliente usa `trust_env=False`, portanto variáveis `HTTP_PROXY` e
+`HTTPS_PROXY` não são aplicadas sem configuração explícita.
+
 Cada unidade federativa possui sua própria infraestrutura de disponibilização e consulta de NFC-e, apresentando particularidades na estrutura, apresentação e acesso aos dados fiscais.
 
 Embora existam portais oficiais de consulta pública, não há uma API pública unificada que permita consultar e obter os dados completos das NFC-e de maneira padronizada.

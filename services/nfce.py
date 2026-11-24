@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlparse
 
+from repositories.nfces.proxy import ProxyConfig
 from repositories.nfces.repository import NFCeRepositoryFactory
 from repositories.nfces.sp import ParsedNFe
 
@@ -15,6 +16,7 @@ class NFCeQuery:
     access_key: str
     qr_code: str | None = None
     fallback: bool = False
+    proxies: tuple[ProxyConfig, ...] = ()
 
     @classmethod
     def from_values(
@@ -22,6 +24,7 @@ class NFCeQuery:
         access_key: str | None = None,
         qr_code: str | None = None,
         fallback: bool = False,
+        proxies: tuple[ProxyConfig, ...] = (),
     ) -> NFCeQuery:
         normalized_qr_code = extract_qr_code(qr_code) if qr_code else None
         normalized_key = normalize_access_key(access_key or normalized_qr_code)
@@ -29,6 +32,7 @@ class NFCeQuery:
             access_key=normalized_key,
             qr_code=normalized_qr_code,
             fallback=fallback,
+            proxies=proxies,
         )
 
 
@@ -57,5 +61,10 @@ def normalize_access_key(value: str | None) -> str:
 def consult_nfce(query: NFCeQuery) -> ParsedNFe:
     """Consult and normalize an NFC-e through the state repository."""
 
-    repository = NFCeRepositoryFactory.for_access_key(query.access_key)
-    return repository.collect(query.access_key, query.qr_code, query.fallback)
+    repository = NFCeRepositoryFactory.for_access_key(query.access_key, query.proxies)
+    return repository.collect(
+        query.access_key,
+        query.qr_code,
+        query.fallback,
+        query.proxies,
+    )

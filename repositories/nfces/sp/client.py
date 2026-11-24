@@ -13,6 +13,7 @@ import pytesseract
 from bs4 import BeautifulSoup
 from PIL import Image
 
+from ..proxy import ProxyConfig
 from . import parser
 from .errors import (
     CaptchaError,
@@ -219,6 +220,7 @@ def collect(
     *,
     max_attempts: int = 3,
     timeout: float = 60,
+    proxies: tuple[ProxyConfig, ...] = (),
 ) -> parser.ParsedNFe:
     """Consult an NFC-e on SEFAZ-SP, renewing the HTTP session on transient failures."""
 
@@ -226,13 +228,19 @@ def collect(
     last_error: RetryableNFCeError | None = None
     for attempt in range(1, attempts + 1):
         try:
+            proxy = proxies[(attempt - 1) % len(proxies)] if proxies else None
+            client_options = {
+                "base_url": BASE_URL,
+                "headers": browser_headers(),
+                "follow_redirects": True,
+                "http2": True,
+                "trust_env": False,
+                "timeout": timeout,
+            }
+            if proxy is not None:
+                client_options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(
-                base_url=BASE_URL,
-                headers=browser_headers(),
-                follow_redirects=True,
-                http2=True,
-                trust_env=False,
-                timeout=timeout,
+                **client_options,
             ) as client:
                 return _run(client, access_key, qr_code, fallback)
         except RetryableNFCeError as exc:

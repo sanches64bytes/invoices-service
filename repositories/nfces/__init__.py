@@ -17,6 +17,7 @@ portais estaduais e facilitando a manutenção, a integração e a
 implementação de novos repositórios.
 """
 
+from .proxy import ProxyConfig
 from .repository import NFCeRepositoryFactory
 
-__all__ = ("NFCeRepositoryFactory",)
+__all__ = ("NFCeRepositoryFactory", "ProxyConfig")

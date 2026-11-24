@@ -1,12 +1,12 @@
 import os
 
-from pydantic import SecretStr
+from pydantic import BaseModel, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = os.environ.get("ENV_FILE", default=".env")
 
 
-class CelerySettings(BaseSettings):
+class CelerySettings(BaseModel):
     broker_url: SecretStr
     result_backend: SecretStr
 

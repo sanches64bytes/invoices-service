@@ -1,7 +1,7 @@
 from .settings import settings
 
-broker_url = settings.celery.broker_url
-result_backend = settings.celery.result_backend
+broker_url = settings.celery.broker_url.get_secret_value()
+result_backend = settings.celery.result_backend.get_secret_value()
 
 task_serializer = "json"
 result_serializer = "json"

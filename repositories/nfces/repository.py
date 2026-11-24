@@ -6,7 +6,12 @@ from .sp import ParsedNFe, collect
 
 
 class NFCeRepository(Protocol):
-    def collect(self, access_key: str, qr_code: str | None = None) -> ParsedNFe:
+    def collect(
+        self,
+        access_key: str,
+        qr_code: str | None = None,
+        fallback: bool = False,
+    ) -> ParsedNFe:
         """Return the normalized NFC-e identified by its access key."""
 
 
@@ -24,5 +29,10 @@ class NFCeRepositoryFactory:
 
 
 class _SPRepository:
-    def collect(self, access_key: str, qr_code: str | None = None) -> ParsedNFe:
-        return collect(access_key, qr_code)
+    def collect(
+        self,
+        access_key: str,
+        qr_code: str | None = None,
+        fallback: bool = False,
+    ) -> ParsedNFe:
+        return collect(access_key, qr_code, fallback=fallback)

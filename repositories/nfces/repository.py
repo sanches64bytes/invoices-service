@@ -1,0 +1,28 @@
+from __future__ import annotations
+
+from typing import Protocol
+
+from .sp import ParsedNFe, collect
+
+
+class NFCeRepository(Protocol):
+    def collect(self, access_key: str, qr_code: str | None = None) -> ParsedNFe:
+        """Return the normalized NFC-e identified by its access key."""
+
+
+class NFCeRepositoryFactory:
+    """Select the state repository from the first two digits of the access key."""
+
+    @staticmethod
+    def for_access_key(access_key: str) -> NFCeRepository:
+        if len(access_key) != 44 or not access_key.isdigit():
+            raise ValueError("A chave de acesso deve conter 44 dígitos.")
+        state_code = access_key[:2]
+        if state_code != "35":
+            raise ValueError(f"UF não suportada: {state_code}")
+        return _SPRepository()
+
+
+class _SPRepository:
+    def collect(self, access_key: str, qr_code: str | None = None) -> ParsedNFe:
+        return collect(access_key, qr_code)

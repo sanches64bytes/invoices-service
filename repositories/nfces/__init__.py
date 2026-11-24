@@ -16,3 +16,7 @@ entre os repositórios e a API, abstraindo as diferenças entre os
 portais estaduais e facilitando a manutenção, a integração e a
 implementação de novos repositórios.
 """
+
+from .repository import NFCeRepositoryFactory
+
+__all__ = ("NFCeRepositoryFactory",)

@@ -1,4 +1,5 @@
-"""
+"""NFC-e repository for the official SEFAZ-SP public portal.
+
 Repositório de consulta de Notas Fiscais de Consumidor Eletrônicas
 (NFC-e) do estado de São Paulo.
 
@@ -20,3 +21,8 @@ que a API processe e disponibilize os dados das notas fiscais de
 maneira consistente, independentemente da fonte de dados ou das
 particularidades de implementação de cada estado.
 """
+
+from .client import collect
+from .parser import ParsedNFe, parse_nfe_html
+
+__all__ = ("ParsedNFe", "collect", "parse_nfe_html")

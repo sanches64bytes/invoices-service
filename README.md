@@ -8,6 +8,21 @@ Atualmente, o desenvolvimento está concentrado no módulo de consulta de NFC-e 
 
 ## Módulo de NFC-e
 
+O primeiro repositório implementado é o da SEFAZ de São Paulo, em
+`repositories/nfces/sp`. A entrada pública é `NFCeRepositoryFactory`, que
+valida a chave de acesso, seleciona a UF e retorna o documento normalizado
+como `ParsedNFe`.
+
+```python
+from repositories.nfces import NFCeRepositoryFactory
+
+repository = NFCeRepositoryFactory.for_access_key(access_key)
+invoice = repository.collect(access_key, qr_code=qr_code)
+```
+
+O cliente renova a sessão em falhas transitórias e não registra chave de
+acesso, payload do QR Code, captcha ou corpo das respostas nos logs.
+
 Cada unidade federativa possui sua própria infraestrutura de disponibilização e consulta de NFC-e, apresentando particularidades na estrutura, apresentação e acesso aos dados fiscais.
 
 Embora existam portais oficiais de consulta pública, não há uma API pública unificada que permita consultar e obter os dados completos das NFC-e de maneira padronizada.

@@ -1,0 +1,73 @@
+# Consulta de Notas Fiscais
+
+Serviço de consulta, extração e padronização de dados de documentos fiscais eletrônicos, desenvolvido para atender às necessidades da Dectus.
+
+O objetivo deste serviço é centralizar toda a lógica de consulta de documentos fiscais, abstraindo as particularidades de cada fonte de dados e disponibilizando uma interface unificada, consistente e independente para integração com outros sistemas.
+
+Atualmente, o desenvolvimento está concentrado no módulo de consulta de NFC-e (Nota Fiscal de Consumidor Eletrônica). A arquitetura do projeto foi idealizada para permitir a implementação de novos módulos e tipos de documentos fiscais futuramente.
+
+## Módulo de NFC-e
+
+Cada unidade federativa possui sua própria infraestrutura de disponibilização e consulta de NFC-e, apresentando particularidades na estrutura, apresentação e acesso aos dados fiscais.
+
+Embora existam portais oficiais de consulta pública, não há uma API pública unificada que permita consultar e obter os dados completos das NFC-e de maneira padronizada.
+
+Diante dessa limitação, o módulo utiliza técnicas de extração, interpretação e normalização de dados (Web Scraping) a partir dos portais oficiais das Secretarias da Fazenda (SEFAZ).
+
+### Responsabilidades
+
+- Consultar NFC-e por meio de sua chave de acesso.
+- Identificar a unidade federativa responsável pelo documento fiscal.
+- Selecionar o repositório correspondente à unidade federativa.
+- Extrair e interpretar os dados disponibilizados pelo portal oficial.
+- Normalizar os dados de acordo com um modelo padronizado.
+- Gerenciar o processamento assíncrono das consultas.
+- Disponibilizar os resultados por meio de polling e webhooks.
+
+### Padronização dos dados
+
+Todos os repositórios de consulta devem obrigatoriamente respeitar um contrato de retorno padronizado, independentemente das particularidades dos portais estaduais.
+
+Essa abordagem permite que os sistemas consumidores da API trabalhem com uma estrutura de dados consistente, sem a necessidade de conhecer os detalhes de implementação de cada repositório.
+
+## Fluxo de processamento
+
+As consultas são realizadas de maneira assíncrona, utilizando uma fila de tarefas para desacoplar o recebimento das solicitações do processo de extração dos dados.
+
+1. O cliente envia a chave de acesso do documento fiscal.
+2. A API valida a solicitação e identifica a unidade federativa responsável.
+3. A consulta é adicionada à fila de processamento.
+4. A API retorna imediatamente o identificador único da tarefa.
+5. Um worker executa a consulta utilizando o repositório correspondente.
+6. Os dados extraídos são interpretados, normalizados e armazenados.
+7. O resultado é disponibilizado para consulta.
+8. Caso um webhook tenha sido configurado, uma notificação é enviada ao sistema consumidor.
+
+## Disponibilização dos resultados
+
+O serviço disponibilizará dois mecanismos para acompanhamento e obtenção dos resultados das consultas.
+
+### Polling
+
+O cliente poderá consultar periodicamente um endpoint utilizando o identificador da tarefa para acompanhar seu estado de processamento e obter o resultado quando estiver disponível.
+
+### Webhooks
+
+O cliente poderá configurar um endpoint para receber notificações automáticas sobre a conclusão das tarefas, eliminando a necessidade de consultas periódicas à API.
+
+O envio das notificações deverá ser realizado de maneira independente do processamento da consulta, permitindo novas tentativas de entrega em caso de falha.
+
+## Objetivos do projeto
+
+- Centralizar a lógica de consulta de documentos fiscais.
+- Reduzir o acoplamento entre os sistemas da Dectus e os portais estaduais.
+- Garantir a consistência e a padronização dos dados.
+- Permitir o processamento assíncrono e escalável das consultas.
+- Facilitar a manutenção e a expansão dos repositórios estaduais.
+- Possibilitar a implementação de novos módulos de documentos fiscais.
+
+## Status do projeto
+
+**Em desenvolvimento.**
+
+Atualmente, o projeto está concentrado na implementação do módulo de NFC-e e na construção da infraestrutura de consulta, extração, padronização e processamento assíncrono dos documentos fiscais.

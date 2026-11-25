@@ -1,0 +1,193 @@
+# API v1
+
+Documentação da API HTTP para consulta assíncrona de NFC-e.
+
+## Execução
+
+```bash
+uvicorn main:app --reload
+```
+
+Documentação interativa:
+
+- `/docs`: Swagger UI;
+- `/redoc`: ReDoc;
+- `/openapi.json`: contrato OpenAPI.
+
+## Endpoints
+
+| Método | Rota | Finalidade |
+| --- | --- | --- |
+| `GET` | `/health` | Verificar a saúde da API |
+| `GET` | `/v1/nfces/capabilities` | Consultar módulos, UFs e versões suportadas |
+| `POST` | `/v1/nfces/consultations` | Enfileirar uma consulta |
+| `GET` | `/v1/nfces/consultations/{task_id}` | Consultar o status por polling |
+
+## Versionamento dos schemas
+
+Todas as respostas JSON possuem o campo fixo `schema_version`. A versão atual
+é `"1.0"`. Essa versão é do contrato da resposta HTTP e não deve ser
+confundida com `document_version`, que representa a versão do documento fiscal
+estadual, atualmente `4.00` para NFC-e.
+
+## Schemas
+
+### `CapabilitiesResponse`
+
+Resposta de `GET /v1/nfces/capabilities`.
+
+- `schema_version`: versão do contrato da API;
+- `modules`: módulos fiscais disponíveis;
+- `modules[].states`: UFs suportadas;
+- `modules[].state_support`: versão do documento e nível de resposta por UF;
+- `modules[].access_key` e `modules[].qr_code`: formas de entrada aceitas.
+
+Schemas internos:
+
+- `ModuleSupport`: módulo, documento, UFs e formas de consulta;
+- `StateSupport`: UF, `document_version` e `response_type`;
+- `ConsultationError`: `type` e `message` de uma falha.
+
+Exemplo:
+
+```json
+{
+  "schema_version": "1.0",
+  "modules": [
+    {
+      "module": "nfce",
+      "document": "NFC-e",
+      "states": ["AM", "RJ", "SP"],
+      "state_support": [
+        {
+          "state": "RJ",
+          "document_version": "4.00",
+          "response_type": "detailed"
+        }
+      ],
+      "access_key": true,
+      "qr_code": true
+    }
+  ]
+}
+```
+
+### `ConsultationRequest`
+
+Corpo de `POST /v1/nfces/consultations`. Deve conter `access_key`, `qr_code` ou
+ambos.
+
+- `access_key`: chave de acesso com 44 dígitos;
+- `qr_code`: payload bruto ou URL pública do QR Code.
+
+Quando ambos são enviados, a chave deve corresponder à chave extraída do QR
+Code. Quando apenas o QR Code é enviado, a chave é extraída automaticamente.
+
+Exemplos:
+
+```json
+{
+  "access_key": "35261114530805000151650010000883681001090185"
+}
+```
+
+```json
+{
+  "qr_code": "PAYLOAD_OU_URL_DO_QR_CODE"
+}
+```
+
+### `ConsultationQueuedResponse`
+
+Retornada com HTTP `202` quando a tarefa é aceita:
+
+```json
+{
+  "schema_version": "1.0",
+  "task_id": "...",
+  "status": "PENDING",
+  "state": "SP",
+  "status_url": "/v1/nfces/consultations/...",
+  "response_status": "queued",
+  "response_type": "detailed",
+  "attempts": 0,
+  "submitted_at": "2026-11-25T20:00:00+00:00"
+}
+```
+
+### `ConsultationStatusResponse`
+
+Resposta da rota de polling. O campo bruto `status` pode ser:
+
+| `status` | `response_status` | Significado |
+| --- | --- | --- |
+| `PENDING` | `queued` | Tarefa aguardando worker |
+| `STARTED` | `processing` | Extração em andamento |
+| `RETRY` | `retrying` | Tentativa adicional em andamento |
+| `SUCCESS` | `completed` | Consulta concluída |
+| `FAILURE` | `failed` | Consulta encerrada com erro |
+
+Em `SUCCESS`, `result` contém o documento NFC-e normalizado no contrato
+`ParsedNFe`. Ele possui campos comuns e pode conter campos opcionais da UF.
+
+Em `FAILURE`, `error` contém o tipo e a mensagem da falha:
+
+```json
+{
+  "schema_version": "1.0",
+  "task_id": "...",
+  "status": "FAILURE",
+  "state": "AM",
+  "response_status": "failed",
+  "response_type": "detailed",
+  "attempts": 3,
+  "error": {
+    "type": "AMCaptchaError",
+    "message": "O captcha informado foi rejeitado pela SEFAZ-AM."
+  }
+}
+```
+
+`result` aparece em sucesso e `error` aparece em falha. Durante `PENDING`,
+`STARTED` ou `RETRY`, ambos podem estar ausentes. Os horários podem ser `null`
+antes da respectiva etapa.
+
+Campos de acompanhamento:
+
+| Campo | Tipo | Descrição |
+| --- | --- | --- |
+| `schema_version` | `string` | Versão do schema da resposta |
+| `task_id` | `string` | Identificador da tarefa Celery |
+| `state` | `string` ou `null` | UF da chave (`AM`, `RJ` ou `SP`) |
+| `response_type` | `summary`, `detailed` ou `null` | Nível dos dados fiscais |
+| `attempts` | `integer` | Tentativas de extração executadas |
+| `submitted_at` | `string` ou `null` | Entrada na fila, em UTC |
+| `started_at` | `string` ou `null` | Início da extração, em UTC |
+| `finished_at` | `string` ou `null` | Final da extração, em UTC |
+| `result` | objeto ou `null` | NFC-e normalizada, somente em sucesso |
+| `error` | objeto ou `null` | Tipo e mensagem, somente em falha |
+
+### `HealthResponse`
+
+Resposta de `GET /health`:
+
+```json
+{
+  "schema_version": "1.0",
+  "status": "ok",
+  "service": "invoice-service"
+}
+```
+
+## Códigos HTTP
+
+| Rota | Sucesso | Outras respostas |
+| --- | --- | --- |
+| `GET /health` | `200` | `500` se houver erro não tratado |
+| `GET /v1/nfces/capabilities` | `200` | `500` se houver erro não tratado |
+| `POST /v1/nfces/consultations` | `202` | `422` para entrada inválida; `503` se a fila estiver indisponível |
+| `GET /v1/nfces/consultations/{task_id}` | `200` | `503` se o backend da fila estiver indisponível |
+
+Uma consulta aceita sempre retorna a tarefa imediatamente. O resultado fiscal
+ou a falha da extração aparecem no polling como `completed` ou `failed`; não
+criam uma resposta HTTP adicional.

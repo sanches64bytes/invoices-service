@@ -1,0 +1,93 @@
+# Deploy e operação
+
+## Requisitos
+
+- Python `3.14` ou superior;
+- Redis acessível pelo processo da API e pelos workers;
+- dependências do sistema do Tesseract OCR para os fluxos que usam captcha;
+- conectividade HTTPS com os portais das SEFAZ;
+- proxy explícito, caso a rede de execução exija um.
+
+## Instalação local
+
+```bash
+uv sync
+cp .env.example .env
+```
+
+Edite `.env` para apontar o Redis correto. As configurações usam o prefixo
+`CELERY__` por causa de `env_nested_delimiter="__"`.
+
+## Processos necessários
+
+A API e o worker são processos separados.
+
+### API
+
+```bash
+.venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+### Worker Celery
+
+```bash
+.venv/bin/celery -A main.celery_app worker --loglevel=info
+```
+
+Também é possível usar diretamente:
+
+```bash
+.venv/bin/celery -A config.celery.app worker --loglevel=info
+```
+
+Após alterar código de `services`, `config` ou `repositories`, reinicie os
+workers. Workers antigos mantêm o código carregado em memória.
+
+## Redis
+
+O Redis atua como broker e backend:
+
+```dotenv
+CELERY__BROKER_URL=redis://localhost:6379/0
+CELERY__RESULT_BACKEND=redis://localhost:6379/0
+```
+
+Teste a disponibilidade antes de iniciar a API:
+
+```bash
+redis-cli ping
+```
+
+O resultado esperado é `PONG`.
+
+## Configuração de ambiente
+
+Variáveis suportadas:
+
+| Variável | Padrão | Uso |
+| --- | --- | --- |
+| `CELERY__BROKER_URL` | `redis://localhost:6379/0` | Fila de tarefas |
+| `CELERY__RESULT_BACKEND` | `redis://localhost:6379/0` | Resultados das tarefas |
+| `DEBUG` | `true` | Configuração de debug da aplicação |
+| `TIMEZONE` | `America/Sao_Paulo` | Fuso da configuração do Celery |
+| `ENV_FILE` | `.env` | Arquivo alternativo de configuração |
+
+Não versione `.env`. Use `.env.example` como referência.
+
+## Verificação após deploy
+
+```bash
+curl http://localhost:8000/health
+curl http://localhost:8000/v1/nfces/capabilities
+```
+
+Depois, envie uma consulta de teste e acompanhe o `task_id` pelo endpoint de
+polling descrito em [API](API.md).
+
+## Produção
+
+Esta base ainda não contém Dockerfile, compose, manifests Kubernetes,
+supervisor ou unidade systemd. Em produção, mantenha API e workers como
+processos independentes, configure Redis com autenticação/TLS quando
+necessário, limite logs sensíveis e use um supervisor para reinício e
+monitoramento.

@@ -44,6 +44,37 @@ python main.py --qr-code "URL_OU_PAYLOAD" \
 O cliente usa `trust_env=False`, portanto variáveis `HTTP_PROXY` e
 `HTTPS_PROXY` não são aplicadas sem configuração explícita.
 
+## API v1
+
+Inicie a API com:
+
+```bash
+uvicorn main:app --reload
+```
+
+Rotas disponíveis:
+
+```text
+GET  /v1/nfces/capabilities
+POST /v1/nfces/consultations
+GET  /v1/nfces/consultations/{task_id}
+```
+
+Para enfileirar uma consulta:
+
+```bash
+curl -X POST http://localhost:8000/v1/nfces/consultations \
+  -H 'Content-Type: application/json' \
+  -d '{"access_key":"35261114530805000151650010000883681001090185"}'
+```
+
+O POST retorna o `task_id`. Consulte a rota de polling até o status ser
+`SUCCESS` ou `FAILURE`. O worker deve ser iniciado separadamente:
+
+```bash
+celery -A config.celery.app worker --loglevel=info
+```
+
 Cada unidade federativa possui sua própria infraestrutura de disponibilização e consulta de NFC-e, apresentando particularidades na estrutura, apresentação e acesso aos dados fiscais.
 
 Embora existam portais oficiais de consulta pública, não há uma API pública unificada que permita consultar e obter os dados completos das NFC-e de maneira padronizada.

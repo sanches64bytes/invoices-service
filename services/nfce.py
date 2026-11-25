@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlparse
@@ -68,3 +69,15 @@ def consult_nfce(query: NFCeQuery) -> ParsedNFe:
         query.fallback,
         query.proxies,
     )
+
+
+def serialize_invoice(invoice: ParsedNFe) -> dict[str, object]:
+    """Convert the domain result to JSON-safe data for APIs and Celery."""
+
+    return json.loads(json.dumps(invoice.to_dict(), default=_json_default))
+
+
+def _json_default(value: object) -> str:
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    return str(value)

@@ -3,20 +3,12 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import asdict
-from datetime import date, datetime
-from decimal import Decimal
 
+from api import api as app
 from repositories.nfces.proxy import ProxyConfig
-from services.nfce import NFCeQuery, consult_nfce
+from services.nfce import NFCeQuery, consult_nfce, serialize_invoice
 
-
-def _json_default(value: object) -> str | float:
-    if isinstance(value, Decimal):
-        return str(value)
-    if isinstance(value, (date, datetime)):
-        return value.isoformat()
-    raise TypeError(f"Tipo não serializável: {type(value).__name__}")
+__all__ = ("app", "main")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -74,8 +66,7 @@ def run(args: argparse.Namespace) -> int:
 
     print(
         json.dumps(
-            asdict(invoice),
-            default=_json_default,
+            serialize_invoice(invoice),
             ensure_ascii=False,
             indent=None if args.compact else 2,
         )

@@ -7,12 +7,12 @@ ENV_FILE = os.environ.get("ENV_FILE", default=".env")
 
 
 class CelerySettings(BaseModel):
-    broker_url: SecretStr
-    result_backend: SecretStr
+    broker_url: SecretStr = SecretStr("redis://localhost:6379/0")
+    result_backend: SecretStr = SecretStr("redis://localhost:6379/0")
 
 
 class Settings(BaseSettings):
-    celery: CelerySettings
+    celery: CelerySettings = CelerySettings()
     debug: bool = True
     timezone: str = "America/Sao_Paulo"
 

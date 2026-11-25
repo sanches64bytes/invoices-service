@@ -44,6 +44,7 @@ class ConsultationRequest(BaseModel):
 class ConsultationQueuedResponse(BaseModel):
     task_id: str
     status: str
+    state: str
     status_url: str
     response_status: str = "queued"
     response_type: str = "detailed"
@@ -54,6 +55,7 @@ class ConsultationQueuedResponse(BaseModel):
 class ConsultationStatusResponse(BaseModel):
     task_id: str
     status: str
+    state: str | None = None
     response_status: str
     response_type: str | None = None
     attempts: int = 0

@@ -7,6 +7,7 @@ from celery import Celery
 from celery.result import AsyncResult
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from services.nfce import state_from_access_key
 from services.tasks import consult_nfce_task
 
 from .dependencies import get_celery_app
@@ -76,6 +77,7 @@ def create_consultation(payload: ConsultationRequest) -> ConsultationQueuedRespo
     return ConsultationQueuedResponse(
         task_id=task.id,
         status="PENDING",
+        state=state_from_access_key(payload.access_key),
         status_url=f"/v1/nfces/consultations/{task.id}",
         submitted_at=submitted_at,
     )
@@ -107,6 +109,7 @@ def consultation_status(
     response: dict[str, Any] = {
         "task_id": task_id,
         "status": task_status,
+        "state": info.get("state"),
         "response_status": status_map.get(task_status, task_status.lower()),
         "response_type": info.get("response_type"),
         "attempts": info.get("attempts", 0),

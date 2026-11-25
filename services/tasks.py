@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from config.celery import app
 
-from .nfce import NFCeQuery, consult_nfce, serialize_invoice
+from .nfce import NFCeQuery, consult_nfce, serialize_invoice, state_from_access_key
 
 
 def _now() -> str:
@@ -21,6 +21,7 @@ def consult_nfce_task(
     request_headers = task.request.headers or {}
     submitted_at = submitted_at or request_headers.get("submitted_at")
     metadata: dict[str, object] = {
+        "state": state_from_access_key(access_key),
         "response_type": "detailed",
         "attempts": 0,
         "submitted_at": submitted_at or _now(),

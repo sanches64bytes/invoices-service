@@ -10,6 +10,21 @@ from repositories.nfces.proxy import ProxyConfig
 from repositories.nfces.repository import NFCeRepositoryFactory
 from repositories.nfces.sp import ParsedNFe
 
+STATE_BY_ACCESS_KEY_PREFIX = {
+    "13": "AM",
+    "33": "RJ",
+    "35": "SP",
+}
+
+
+def state_from_access_key(access_key: str) -> str:
+    """Return the Brazilian state encoded in the NFC-e access key."""
+
+    try:
+        return STATE_BY_ACCESS_KEY_PREFIX[access_key[:2]]
+    except KeyError as exc:
+        raise ValueError(f"UF não suportada: {access_key[:2]}") from exc
+
 
 @dataclass(frozen=True, slots=True)
 class NFCeQuery:

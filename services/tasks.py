@@ -40,7 +40,6 @@ def consult_nfce_task(
         )
     except Exception:
         metadata["finished_at"] = _now()
-        task.update_state(state="FAILURE", meta=metadata)
         raise
     metadata["finished_at"] = _now()
     return {"metadata": metadata, "data": serialize_invoice(invoice)}

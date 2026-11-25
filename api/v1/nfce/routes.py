@@ -64,10 +64,9 @@ def create_consultation(payload: ConsultationRequest) -> ConsultationQueuedRespo
 
     submitted_at = datetime.now(UTC).isoformat()
     try:
-        task = consult_nfce_task.delay(
-            payload.access_key,
-            payload.qr_code,
-            submitted_at,
+        task = consult_nfce_task.apply_async(
+            args=(payload.access_key, payload.qr_code),
+            headers={"submitted_at": submitted_at},
         )
     except Exception as exc:
         raise HTTPException(

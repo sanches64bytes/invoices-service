@@ -18,6 +18,8 @@ def consult_nfce_task(
 ) -> dict[str, object]:
     """Execute an NFC-e consultation in a Celery worker."""
 
+    request_headers = task.request.headers or {}
+    submitted_at = submitted_at or request_headers.get("submitted_at")
     metadata: dict[str, object] = {
         "response_type": "detailed",
         "attempts": 0,

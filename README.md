@@ -36,7 +36,7 @@ O repositório aceita um ou mais proxies HTTP/HTTPS por consulta. Quando há
 mais de um, eles são alternados entre as tentativas de renovação da sessão:
 
 ```bash
-python main.py --qr-code "URL_OU_PAYLOAD" \
+.venv/bin/python main.py nfce consult --qr-code "URL_OU_PAYLOAD" \
   --proxy http://usuario:senha@proxy-1:8080 \
   --proxy http://proxy-2:8080
 ```

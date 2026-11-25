@@ -1,0 +1,72 @@
+from __future__ import annotations
+
+import json
+from typing import Annotated
+
+import typer
+
+from repositories.nfces.proxy import ProxyConfig
+from services.nfce import NFCeQuery, consult_nfce, serialize_invoice
+
+app = typer.Typer(help="Consulta e normaliza NFC-e.")
+
+
+@app.command("consult")
+def consult(
+    access_key: Annotated[
+        str | None,
+        typer.Argument(help="Chave de acesso com 44 dígitos."),
+    ] = None,
+    qr_code: Annotated[
+        str | None,
+        typer.Option(
+            "--qr-code",
+            help="Payload do QR Code ou URL pública de consulta.",
+        ),
+    ] = None,
+    fallback: Annotated[
+        bool,
+        typer.Option(
+            "--fallback",
+            is_flag=True,
+            help="Consulta usando captcha e chave de acesso.",
+        ),
+    ] = False,
+    compact: Annotated[
+        bool,
+        typer.Option(
+            "--compact",
+            is_flag=True,
+            help="Emite o JSON em uma única linha.",
+        ),
+    ] = False,
+    proxy: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--proxy",
+            help="Proxy HTTP/HTTPS; pode ser repetido para criar um pool.",
+        ),
+    ] = None,
+) -> None:
+    """Consulta uma NFC-e no portal da SEFAZ correspondente."""
+
+    try:
+        proxies = tuple(ProxyConfig.from_url(value) for value in (proxy or []))
+        query = NFCeQuery.from_values(
+            access_key=access_key,
+            qr_code=qr_code,
+            fallback=fallback,
+            proxies=proxies,
+        )
+        invoice = consult_nfce(query)
+    except Exception as exc:
+        typer.echo(f"{type(exc).__name__}: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    typer.echo(
+        json.dumps(
+            serialize_invoice(invoice),
+            ensure_ascii=False,
+            indent=None if compact else 2,
+        )
+    )

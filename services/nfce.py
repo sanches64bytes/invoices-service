@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlparse
 
@@ -77,7 +78,10 @@ def normalize_access_key(value: str | None) -> str:
     return match.group(0)
 
 
-def consult_nfce(query: NFCeQuery) -> ParsedNFe:
+def consult_nfce(
+    query: NFCeQuery,
+    on_attempt: Callable[[int], None] | None = None,
+) -> ParsedNFe:
     """Consult and normalize an NFC-e through the state repository."""
 
     repository = NFCeRepositoryFactory.for_access_key(query.access_key, query.proxies)
@@ -86,6 +90,7 @@ def consult_nfce(query: NFCeQuery) -> ParsedNFe:
         query.qr_code,
         query.fallback,
         query.proxies,
+        on_attempt,
     )
 
 

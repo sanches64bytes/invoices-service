@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -143,12 +144,15 @@ def collect(
     max_attempts: int = 3,
     timeout: float = 60,
     proxies: tuple[ProxyConfig, ...] = (),
+    on_attempt: Callable[[int], None] | None = None,
 ) -> ParsedNFe:
     """Consult an NFC-e in SEFAZ-RJ using its QR Code or access key."""
 
     attempts = max(1, min(max_attempts, 5))
     last_error: RetryableRJError | None = None
     for attempt in range(1, attempts + 1):
+        if on_attempt is not None:
+            on_attempt(attempt)
         try:
             proxy = proxies[(attempt - 1) % len(proxies)] if proxies else None
             options: dict[str, Any] = {

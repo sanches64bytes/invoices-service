@@ -55,6 +55,7 @@ uvicorn main:app --reload
 Rotas disponíveis:
 
 ```text
+GET  /health
 GET  /v1/nfces/capabilities
 POST /v1/nfces/consultations
 GET  /v1/nfces/consultations/{task_id}
@@ -77,8 +78,37 @@ curl -X POST http://localhost:8000/v1/nfces/consultations \
   -d '{"qr_code":"PAYLOAD_OU_URL_DO_QR_CODE"}'
 ```
 
-O POST retorna o `task_id`. Consulte a rota de polling até o status ser
-`SUCCESS` ou `FAILURE`. O worker deve ser iniciado separadamente:
+O POST retorna o `task_id` e o momento de envio. Consulte a rota de polling
+até o status ser `SUCCESS` ou `FAILURE`. A resposta de polling inclui o status
+da operação, o nível da resposta (`detailed` ou `summary`), quantidade de
+tentativas e os horários de envio, início e finalização:
+
+```json
+{
+  "task_id": "...",
+  "status": "SUCCESS",
+  "response_status": "completed",
+  "response_type": "detailed",
+  "attempts": 1,
+  "submitted_at": "2026-11-25T20:00:00+00:00",
+  "started_at": "2026-11-25T20:00:01+00:00",
+  "finished_at": "2026-11-25T20:00:05+00:00",
+  "result": {}
+}
+```
+
+`GET /v1/nfces/capabilities` também informa, por estado, a versão do
+documento e o nível de resposta suportado:
+
+```json
+{
+  "state": "RJ",
+  "document_version": "4.00",
+  "response_type": "detailed"
+}
+```
+
+O worker deve ser iniciado separadamente:
 
 ```bash
 celery -A config.celery.app worker --loglevel=info

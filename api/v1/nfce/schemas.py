@@ -5,12 +5,19 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from services.nfce import NFCeQuery
 
 
+class StateSupport(BaseModel):
+    state: str
+    document_version: str
+    response_type: str
+
+
 class ModuleSupport(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     module: str
     document: str
     states: list[str]
+    state_support: list[StateSupport]
     access_key: bool = True
     qr_code: bool = True
 
@@ -38,3 +45,20 @@ class ConsultationQueuedResponse(BaseModel):
     task_id: str
     status: str
     status_url: str
+    response_status: str = "queued"
+    response_type: str = "detailed"
+    attempts: int = 0
+    submitted_at: str
+
+
+class ConsultationStatusResponse(BaseModel):
+    task_id: str
+    status: str
+    response_status: str
+    response_type: str | None = None
+    attempts: int = 0
+    submitted_at: str | None = None
+    started_at: str | None = None
+    finished_at: str | None = None
+    result: dict[str, object] | None = None
+    error: dict[str, str] | None = None

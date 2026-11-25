@@ -4,6 +4,7 @@ import logging
 import random
 import re
 import time
+from collections.abc import Callable
 from hashlib import sha256
 from io import BytesIO
 from typing import Any
@@ -221,12 +222,15 @@ def collect(
     max_attempts: int = 3,
     timeout: float = 60,
     proxies: tuple[ProxyConfig, ...] = (),
+    on_attempt: Callable[[int], None] | None = None,
 ) -> parser.ParsedNFe:
     """Consult an NFC-e on SEFAZ-SP, renewing the HTTP session on transient failures."""
 
     attempts = max(1, min(max_attempts, 5))
     last_error: RetryableNFCeError | None = None
     for attempt in range(1, attempts + 1):
+        if on_attempt is not None:
+            on_attempt(attempt)
         try:
             proxy = proxies[(attempt - 1) % len(proxies)] if proxies else None
             client_options = {

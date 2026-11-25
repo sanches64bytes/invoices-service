@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from celery import Celery
@@ -13,7 +14,9 @@ from .schemas import (
     CapabilitiesResponse,
     ConsultationQueuedResponse,
     ConsultationRequest,
+    ConsultationStatusResponse,
     ModuleSupport,
+    StateSupport,
 )
 
 router = APIRouter(prefix="/nfces", tags=["NFC-e"])
@@ -29,6 +32,18 @@ def capabilities() -> CapabilitiesResponse:
                 module="nfce",
                 document="NFC-e",
                 states=["RJ", "SP"],
+                state_support=[
+                    StateSupport(
+                        state="RJ",
+                        document_version="4.00",
+                        response_type="detailed",
+                    ),
+                    StateSupport(
+                        state="SP",
+                        document_version="4.00",
+                        response_type="detailed",
+                    ),
+                ],
             )
         ]
     )
@@ -42,8 +57,13 @@ def capabilities() -> CapabilitiesResponse:
 def create_consultation(payload: ConsultationRequest) -> ConsultationQueuedResponse:
     """Validate an access key and enqueue its NFC-e consultation."""
 
+    submitted_at = datetime.now(UTC).isoformat()
     try:
-        task = consult_nfce_task.delay(payload.access_key, payload.qr_code)
+        task = consult_nfce_task.delay(
+            payload.access_key,
+            payload.qr_code,
+            submitted_at,
+        )
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -53,6 +73,7 @@ def create_consultation(payload: ConsultationRequest) -> ConsultationQueuedRespo
         task_id=task.id,
         status="PENDING",
         status_url=f"/v1/nfces/consultations/{task.id}",
+        submitted_at=submitted_at,
     )
 
 
@@ -60,7 +81,7 @@ def create_consultation(payload: ConsultationRequest) -> ConsultationQueuedRespo
 def consultation_status(
     task_id: str,
     celery: Annotated[Celery, Depends(get_celery_app)],
-) -> dict[str, Any]:
+) -> ConsultationStatusResponse:
     """Return the current state and result of a queued consultation."""
 
     try:
@@ -71,9 +92,30 @@ def consultation_status(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="O backend da fila está indisponível.",
         ) from exc
-    response: dict[str, Any] = {"task_id": task_id, "status": task_status}
+    info = task.info if isinstance(task.info, dict) else {}
+    status_map = {
+        "PENDING": "queued",
+        "STARTED": "processing",
+        "RETRY": "retrying",
+        "SUCCESS": "completed",
+        "FAILURE": "failed",
+    }
+    response: dict[str, Any] = {
+        "task_id": task_id,
+        "status": task_status,
+        "response_status": status_map.get(task_status, task_status.lower()),
+        "response_type": info.get("response_type"),
+        "attempts": info.get("attempts", 0),
+        "submitted_at": info.get("submitted_at"),
+        "started_at": info.get("started_at"),
+        "finished_at": info.get("finished_at"),
+    }
     if task.successful():
-        response["result"] = task.result
+        result = task.result if isinstance(task.result, dict) else {}
+        metadata = result.get("metadata", {})
+        if isinstance(metadata, dict):
+            response.update(metadata)
+        response["result"] = result.get("data", result)
     elif task.failed():
         response["error"] = {
             "type": type(task.result).__name__,

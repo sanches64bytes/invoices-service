@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Protocol
 
 from .proxy import ProxyConfig
@@ -14,6 +15,7 @@ class NFCeRepository(Protocol):
         qr_code: str | None = None,
         fallback: bool = False,
         proxies: tuple[ProxyConfig, ...] = (),
+        on_attempt: Callable[[int], None] | None = None,
     ) -> ParsedNFe:
         """Return the normalized NFC-e identified by its access key."""
 
@@ -46,12 +48,14 @@ class _SPRepository:
         qr_code: str | None = None,
         fallback: bool = False,
         proxies: tuple[ProxyConfig, ...] = (),
+        on_attempt: Callable[[int], None] | None = None,
     ) -> ParsedNFe:
         return collect(
             access_key,
             qr_code,
             fallback=fallback,
             proxies=proxies or self._proxies,
+            on_attempt=on_attempt,
         )
 
 
@@ -65,10 +69,12 @@ class _RJRepository:
         qr_code: str | None = None,
         fallback: bool = False,
         proxies: tuple[ProxyConfig, ...] = (),
+        on_attempt: Callable[[int], None] | None = None,
     ) -> ParsedNFe:
         return collect_rj(
             access_key,
             qr_code,
             fallback=fallback,
             proxies=proxies or self._proxies,
+            on_attempt=on_attempt,
         )

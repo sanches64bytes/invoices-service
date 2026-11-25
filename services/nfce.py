@@ -27,7 +27,7 @@ class NFCeQuery:
         fallback: bool = False,
         proxies: tuple[ProxyConfig, ...] = (),
     ) -> NFCeQuery:
-        normalized_qr_code = extract_qr_code(qr_code) if qr_code else None
+        normalized_qr_code = normalize_qr_code(qr_code) if qr_code is not None else None
         normalized_key = normalize_access_key(access_key or normalized_qr_code)
         return cls(
             access_key=normalized_key,
@@ -47,6 +47,24 @@ def extract_qr_code(value: str) -> str:
         if payload:
             return payload
     return value
+
+
+def normalize_qr_code(value: str) -> str:
+    """Extract and validate the structured NFC-e QR Code payload."""
+
+    if not value or not value.strip():
+        raise ValueError("O QR Code da NFC-e não pode ser vazio.")
+
+    payload = extract_qr_code(value)
+    fields = payload.split("|")
+    if len(fields) < 5 or not re.fullmatch(r"\d{44}", fields[0]):
+        raise ValueError(
+            "O QR Code da NFC-e deve conter uma chave de 44 dígitos "
+            "e os campos de consulta separados por '|'."
+        )
+    if any(not field.strip() for field in fields[1:]):
+        raise ValueError("O QR Code da NFC-e contém campos vazios.")
+    return payload
 
 
 def normalize_access_key(value: str | None) -> str:

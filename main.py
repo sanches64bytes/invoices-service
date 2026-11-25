@@ -1,8 +1,9 @@
 from api import api
 from cli import app as cli_app
+from config.celery import app as celery_app
 
 app = api
-__all__ = ("app", "main")
+__all__ = ("app", "main", "celery_app")
 
 
 def main() -> None:

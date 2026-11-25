@@ -11,6 +11,7 @@ from repositories.nfces.repository import NFCeRepositoryFactory
 from repositories.nfces.sp import ParsedNFe
 
 STATE_BY_ACCESS_KEY_PREFIX = {
+    "12": "AC",
     "27": "AL",
     "13": "AM",
     "33": "RJ",

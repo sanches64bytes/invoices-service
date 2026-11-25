@@ -68,6 +68,15 @@ curl -X POST http://localhost:8000/v1/nfces/consultations \
   -d '{"access_key":"35261114530805000151650010000883681001090185"}'
 ```
 
+Também é possível enviar somente o QR Code; a chave será extraída antes do
+enfileiramento:
+
+```bash
+curl -X POST http://localhost:8000/v1/nfces/consultations \
+  -H 'Content-Type: application/json' \
+  -d '{"qr_code":"PAYLOAD_OU_URL_DO_QR_CODE"}'
+```
+
 O POST retorna o `task_id`. Consulte a rota de polling até o status ser
 `SUCCESS` ou `FAILURE`. O worker deve ser iniciado separadamente:
 

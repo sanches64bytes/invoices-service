@@ -1,6 +1,8 @@
-from pydantic import BaseModel, ConfigDict, field_validator
+from __future__ import annotations
 
-from services.nfce import normalize_access_key
+from pydantic import BaseModel, ConfigDict, model_validator
+
+from services.nfce import NFCeQuery
 
 
 class ModuleSupport(BaseModel):
@@ -18,12 +20,18 @@ class CapabilitiesResponse(BaseModel):
 
 
 class ConsultationRequest(BaseModel):
-    access_key: str
+    access_key: str | None = None
+    qr_code: str | None = None
 
-    @field_validator("access_key")
-    @classmethod
-    def validate_access_key(cls, value: str) -> str:
-        return normalize_access_key(value)
+    @model_validator(mode="after")
+    def validate_query(self) -> ConsultationRequest:
+        query = NFCeQuery.from_values(
+            access_key=self.access_key,
+            qr_code=self.qr_code,
+        )
+        self.access_key = query.access_key
+        self.qr_code = query.qr_code
+        return self
 
 
 class ConsultationQueuedResponse(BaseModel):

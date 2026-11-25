@@ -43,7 +43,7 @@ def create_consultation(payload: ConsultationRequest) -> ConsultationQueuedRespo
     """Validate an access key and enqueue its NFC-e consultation."""
 
     try:
-        task = consult_nfce_task.delay(payload.access_key)
+        task = consult_nfce_task.delay(payload.access_key, payload.qr_code)
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

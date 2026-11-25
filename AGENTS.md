@@ -28,6 +28,13 @@
 
 - Atualize a documentação quando mudar comportamento, configuração, API ou comandos.
 - Não altere contratos públicos sem avaliar compatibilidade.
+- Toda alteração na API deve atualizar obrigatoriamente a versão da API. A
+  versão atual é `v0.1.0` e deve ser mantida sincronizada com o campo
+  `version` do `pyproject.toml`, a documentação da API e o changelog em
+  `docs/changes/`.
+- Ao alterar endpoints, schemas, campos, status, validações ou formatos de
+  resposta, avalie o impacto de compatibilidade e registre a nova versão e a
+  justificativa da mudança no changelog.
 - Verifique o diff final e remova alterações acidentais, arquivos temporários e artefatos gerados.
 - Relate claramente o que foi alterado, quais validações foram executadas e qualquer limitação encontrada.
 
@@ -63,5 +70,12 @@
 
 - Update documentation when changing behavior, configuration, APIs, or commands.
 - Do not change public contracts without considering compatibility.
+- Every API change must update the API version. The current version is
+  `v0.1.0` and must remain synchronized with the `version` field in
+  `pyproject.toml`, the API documentation, and the changelog under
+  `docs/changes/`.
+- When changing endpoints, schemas, fields, statuses, validations, or response
+  formats, assess compatibility and record the new version and rationale in the
+  changelog.
 - Review the final diff and remove accidental changes, temporary files, and generated artifacts.
 - Clearly report what changed, which validations were run, and any limitations found.

@@ -23,7 +23,15 @@ from .schemas import (
 router = APIRouter(prefix="/nfces", tags=["NFC-e"])
 
 
-@router.get("/capabilities", response_model=CapabilitiesResponse)
+@router.get(
+    "/capabilities",
+    response_model=CapabilitiesResponse,
+    summary="Listar capacidades da NFC-e",
+    description=(
+        "Retorna os módulos, estados, versão do documento e nível de resposta "
+        "disponíveis nesta instalação."
+    ),
+)
 def capabilities() -> CapabilitiesResponse:
     """List the fiscal document modules and states currently available."""
 
@@ -59,6 +67,11 @@ def capabilities() -> CapabilitiesResponse:
     "/consultations",
     response_model=ConsultationQueuedResponse,
     status_code=status.HTTP_202_ACCEPTED,
+    summary="Enfileirar consulta de NFC-e",
+    description=(
+        "Aceita chave de acesso, QR Code ou ambos. A consulta é assíncrona e "
+        "o resultado deve ser acompanhado pela rota de polling."
+    ),
 )
 def create_consultation(payload: ConsultationRequest) -> ConsultationQueuedResponse:
     """Validate an access key and enqueue its NFC-e consultation."""
@@ -83,7 +96,15 @@ def create_consultation(payload: ConsultationRequest) -> ConsultationQueuedRespo
     )
 
 
-@router.get("/consultations/{task_id}")
+@router.get(
+    "/consultations/{task_id}",
+    response_model=ConsultationStatusResponse,
+    summary="Consultar status da tarefa",
+    description=(
+        "Retorna o estado atual da consulta. Os status normalizados possíveis "
+        "são queued, processing, retrying, completed e failed."
+    ),
+)
 def consultation_status(
     task_id: str,
     celery: Annotated[Celery, Depends(get_celery_app)],

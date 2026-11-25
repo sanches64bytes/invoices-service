@@ -113,6 +113,119 @@ documento e o nível de resposta suportado:
 }
 ```
 
+### Schemas e versionamento das respostas
+
+Todas as respostas JSON possuem o campo fixo `schema_version`. A versão atual
+é `"1.0"`. Esse valor versiona o contrato da resposta HTTP e é independente da
+versão do documento fiscal (`document_version`, atualmente `4.00` para NFC-e).
+
+#### `CapabilitiesResponse`
+
+Retorno de `GET /v1/nfces/capabilities`:
+
+- `schema_version`: versão do contrato da API;
+- `modules`: módulos fiscais disponíveis;
+- `modules[].states`: UFs suportadas;
+- `modules[].state_support`: versão do documento e nível (`summary` ou
+  `detailed`) por UF;
+- `modules[].access_key` e `modules[].qr_code`: formas de entrada aceitas.
+
+Os itens internos usam estes schemas:
+
+- `ModuleSupport`: identifica o módulo, o documento, as UFs e as formas de
+  consulta disponíveis;
+- `StateSupport`: identifica a UF, a versão do documento (`document_version`)
+  e o nível de retorno (`summary` ou `detailed`);
+- `ConsultationError`: contém `type` e `message` para uma falha de consulta.
+
+#### `ConsultationRequest`
+
+Corpo de `POST /v1/nfces/consultations`. Deve conter `access_key`, `qr_code` ou
+ambos. O QR Code pode ser o payload bruto ou uma URL pública. Quando ambos são
+enviados, a chave precisa corresponder à chave presente no QR Code.
+
+#### `ConsultationQueuedResponse`
+
+Retornada com HTTP `202` quando a tarefa é aceita:
+
+```json
+{
+  "schema_version": "1.0",
+  "task_id": "...",
+  "status": "PENDING",
+  "state": "SP",
+  "status_url": "/v1/nfces/consultations/...",
+  "response_status": "queued",
+  "response_type": "detailed",
+  "attempts": 0,
+  "submitted_at": "2026-11-25T20:00:00+00:00"
+}
+```
+
+#### `ConsultationStatusResponse`
+
+Resposta da rota de polling. O campo bruto `status` pode ser `PENDING`,
+`STARTED`, `RETRY`, `SUCCESS` ou `FAILURE`. O campo `response_status` normaliza
+esses valores para `queued`, `processing`, `retrying`, `completed` ou `failed`.
+
+Em `SUCCESS`, `result` contém o documento NFC-e normalizado no contrato
+`ParsedNFe`. Esse resultado possui campos comuns e pode conter campos
+opcionais específicos da SEFAZ estadual. Em `FAILURE`, `error` contém:
+
+```json
+{
+  "type": "AMCaptchaError",
+  "message": "O captcha informado foi rejeitado pela SEFAZ-AM."
+}
+```
+
+Os campos `result` e `error` são condicionais: `result` aparece em sucesso e
+`error` em falha. Durante `PENDING`, `STARTED` ou `RETRY`, ambos podem estar
+ausentes. Os campos de horário podem ser `null` antes da respectiva etapa.
+
+#### `HealthResponse`
+
+Retorno de `GET /health`:
+
+```json
+{
+  "schema_version": "1.0",
+  "status": "ok",
+  "service": "invoice-service"
+}
+```
+
+#### Campos da resposta de polling
+
+| Campo | Tipo | Descrição |
+| --- | --- | --- |
+| `schema_version` | `string` | Versão do schema da resposta |
+| `task_id` | `string` | Identificador da tarefa Celery |
+| `state` | `string` ou `null` | UF da chave (`AM`, `RJ` ou `SP`) |
+| `response_type` | `summary`, `detailed` ou `null` | Nível dos dados fiscais |
+| `attempts` | `integer` | Tentativas de extração executadas |
+| `submitted_at` | `string` ou `null` | Entrada na fila, em UTC |
+| `started_at` | `string` ou `null` | Início da extração, em UTC |
+| `finished_at` | `string` ou `null` | Final da extração, em UTC |
+| `result` | objeto ou `null` | NFC-e normalizada, somente em sucesso |
+| `error` | objeto ou `null` | Tipo e mensagem, somente em falha |
+
+Os schemas completos também ficam disponíveis no OpenAPI em `/docs` e no
+JSON em `/openapi.json`.
+
+#### Códigos HTTP
+
+| Rota | Sucesso | Outras respostas |
+| --- | --- | --- |
+| `GET /health` | `200` | `500` se houver erro não tratado na aplicação |
+| `GET /v1/nfces/capabilities` | `200` | `500` se houver erro não tratado na aplicação |
+| `POST /v1/nfces/consultations` | `202` | `422` para entrada inválida; `503` se a fila estiver indisponível |
+| `GET /v1/nfces/consultations/{task_id}` | `200` | `503` se o backend da fila estiver indisponível |
+
+Uma consulta aceita sempre retorna a tarefa imediatamente. O resultado fiscal
+ou a falha da extração não são respostas HTTP diferentes: aparecem no polling
+como `response_status=completed` ou `response_status=failed`.
+
 O worker deve ser iniciado separadamente:
 
 ```bash

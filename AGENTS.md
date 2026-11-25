@@ -1,0 +1,67 @@
+# Instruções para agentes — pt-BR
+
+## Regras gerais
+
+- Leia o código relacionado antes de fazer alterações.
+- Preserve o comportamento existente, salvo quando a mudança solicitada exigir o contrário.
+- Faça mudanças pequenas, focadas e fáceis de revisar.
+- Não altere arquivos ou configurações fora do escopo da tarefa.
+- Não remova código, dados ou configurações sem confirmação explícita.
+
+## Qualidade
+
+- Prefira soluções simples, explícitas e consistentes com o código existente.
+- Evite duplicação de lógica e abstrações prematuras.
+- Mantenha nomes, tipos, mensagens de erro e responsabilidades claros.
+- Adicione ou atualize testes para toda mudança de comportamento.
+- Execute o lint, a formatação e os testes disponíveis antes de concluir.
+- Não ignore falhas de validação sem explicar o motivo.
+
+## Segurança
+
+- Nunca exponha credenciais, tokens, chaves, dados fiscais ou informações pessoais em logs, código ou documentação.
+- Não versione arquivos `.env`, segredos ou dados reais.
+- Valide entradas externas e trate erros sem revelar detalhes internos desnecessários.
+- Preserve timeouts, limites, retries e controles de segurança existentes.
+
+## Alterações e documentação
+
+- Atualize a documentação quando mudar comportamento, configuração, API ou comandos.
+- Não altere contratos públicos sem avaliar compatibilidade.
+- Verifique o diff final e remova alterações acidentais, arquivos temporários e artefatos gerados.
+- Relate claramente o que foi alterado, quais validações foram executadas e qualquer limitação encontrada.
+
+---
+
+# Agent Instructions — English
+
+## General rules
+
+- Read the relevant code before making changes.
+- Preserve existing behavior unless the requested change requires otherwise.
+- Keep changes small, focused, and easy to review.
+- Do not modify files or configuration outside the task scope.
+- Do not remove code, data, or configuration without explicit confirmation.
+
+## Quality
+
+- Prefer simple, explicit solutions consistent with the existing code.
+- Avoid duplicated logic and premature abstractions.
+- Keep names, types, error messages, and responsibilities clear.
+- Add or update tests for every behavior change.
+- Run available linting, formatting, and tests before finishing.
+- Do not ignore validation failures without explaining why.
+
+## Security
+
+- Never expose credentials, tokens, keys, tax data, or personal information in logs, code, or documentation.
+- Do not commit `.env` files, secrets, or real data.
+- Validate external input and handle errors without unnecessarily revealing internal details.
+- Preserve existing timeouts, limits, retries, and security controls.
+
+## Changes and documentation
+
+- Update documentation when changing behavior, configuration, APIs, or commands.
+- Do not change public contracts without considering compatibility.
+- Review the final diff and remove accidental changes, temporary files, and generated artifacts.
+- Clearly report what changed, which validations were run, and any limitations found.

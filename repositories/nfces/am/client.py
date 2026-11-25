@@ -190,6 +190,22 @@ def collect(
 
     attempts = max(1, min(max_attempts, 5))
     last_error: RetryableAMError | None = None
+
+    # QR Code is only a pre-validation. It must not consume one of the
+    # attempts reserved for the detailed consultation/captcha flow.
+    if qr_code:
+        proxy = proxies[0] if proxies else None
+        options: dict[str, Any] = {
+            "headers": browser_headers(),
+            "http2": True,
+            "trust_env": False,
+            "timeout": timeout,
+        }
+        if proxy:
+            options["proxy"] = proxy.httpx_proxy()
+        with httpx.Client(**options) as client:
+            _validate_qr(client, access_key, qr_code)
+
     for attempt in range(1, attempts + 1):
         if on_attempt is not None:
             on_attempt(attempt)
@@ -204,8 +220,6 @@ def collect(
             if proxy:
                 options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(**options) as client:
-                if qr_code:
-                    _validate_qr(client, access_key, qr_code)
                 detailed = _query_detailed(client, access_key)
                 return parser.parse_am_nfce_html(detailed)
         except RetryableAMError as exc:

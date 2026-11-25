@@ -192,6 +192,24 @@ def collect(
 
     attempts = max(1, min(max_attempts, 5))
     last_error: RetryableRJError | None = None
+
+    # QR Code is only a pre-validation. It must not consume one of the
+    # attempts reserved for the detailed consultation flow.
+    if qr_code:
+        proxy = proxies[0] if proxies else None
+        options: dict[str, Any] = {
+            "base_url": BASE_URL,
+            "headers": browser_headers(),
+            "follow_redirects": True,
+            "http2": True,
+            "trust_env": False,
+            "timeout": timeout,
+        }
+        if proxy:
+            options["proxy"] = proxy.httpx_proxy()
+        with httpx.Client(**options) as client:
+            _validate_qr(client, access_key, qr_code)
+
     for attempt in range(1, attempts + 1):
         if on_attempt is not None:
             on_attempt(attempt)
@@ -207,11 +225,6 @@ def collect(
             }
             if proxy:
                 options["proxy"] = proxy.httpx_proxy()
-            if qr_code:
-                # Keep QR validation isolated; the portal does not reliably
-                # accept the QR session when the key form is submitted next.
-                with httpx.Client(**options) as qr_client:
-                    _validate_qr(qr_client, access_key, qr_code)
             with httpx.Client(**options) as client:
                 # The normal key flow is required to reach the detailed page.
                 summary = _query_key(client, access_key)

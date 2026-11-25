@@ -451,7 +451,7 @@ def _parse_products(soup: BeautifulSoup) -> list[Product]:
 
     products: list[Product] = []
 
-    for summary_table in root.select("table.toggle.box"):
+    for summary_table in root.select("table.toggle"):
         detail_table = _next_detail_table(summary_table)
         summary = _parse_product_summary(summary_table)
         detail = _pairs_from_root(detail_table)

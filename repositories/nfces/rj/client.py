@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -23,6 +24,8 @@ logger = logging.getLogger(__name__)
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 BASE_URL = "https://consultadfe.fazenda.rj.gov.br"
+QR_START_PATH = "consultaNFCe/QRCode"
+QR_SUBMIT_PATH = "consultaNFCe/paginas/consultaQRCode.faces"
 KEY_START_PATH = "consultaDFe/paginas/consultaChaveAcesso.faces"
 
 
@@ -98,6 +101,45 @@ def _validate_result(page: BeautifulSoup) -> None:
         raise RJPortalPageError("O portal não retornou o HTML de uma NFC-e.")
 
 
+def _validate_qr(client: httpx.Client, access_key: str, qr_code: str) -> None:
+    """Use the QR endpoint only to confirm its key before detailed extraction."""
+
+    start = _request(client, "GET", QR_START_PATH, params={"p": qr_code})
+    payload = _form_fields(start)
+    payload.update(
+        {
+            "formulario": "formulario",
+            "recaptchaResponse": "",
+            "btSubmitQRCode": "btSubmitQRCode",
+            "chNFe": "",
+            "nVersao": "",
+            "cDest": "",
+            "tpAmb": "",
+            "dhEmi": "",
+            "vNF": "",
+            "vICMS": "",
+            "digVal": "",
+            "cIdToken": "",
+            "cHashQRCode": "",
+            "p": qr_code,
+        }
+    )
+    summary = _request(
+        client,
+        "POST",
+        _form_action(start, QR_SUBMIT_PATH),
+        data=payload,
+        follow_redirects=True,
+    )
+    _validate_result(summary)
+    key_node = summary.select_one(".chave")
+    qr_key = re.sub(r"\D", "", key_node.get_text(" ", strip=True) if key_node else "")
+    if qr_key[:44] != access_key:
+        raise RJInvalidAccessKeyError(
+            "A chave de acesso não corresponde ao QR Code informado."
+        )
+
+
 def _query_key(client: httpx.Client, access_key: str) -> BeautifulSoup:
     start = _request(client, "GET", KEY_START_PATH)
     payload = _form_fields(start)
@@ -165,9 +207,13 @@ def collect(
             }
             if proxy:
                 options["proxy"] = proxy.httpx_proxy()
+            if qr_code:
+                # Keep QR validation isolated; the portal does not reliably
+                # accept the QR session when the key form is submitted next.
+                with httpx.Client(**options) as qr_client:
+                    _validate_qr(qr_client, access_key, qr_code)
             with httpx.Client(**options) as client:
-                # RJ QR Codes are only used to obtain the access key. The
-                # normal key flow is required to reach resultadoDfeDetalhado.
+                # The normal key flow is required to reach the detailed page.
                 summary = _query_key(client, access_key)
                 _validate_result(summary)
                 detailed = _query_detailed(client, summary)

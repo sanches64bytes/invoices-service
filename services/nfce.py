@@ -63,8 +63,6 @@ def normalize_qr_code(value: str) -> str:
             "O QR Code da NFC-e deve conter uma chave de 44 dígitos "
             "e os campos de consulta separados por '|'."
         )
-    if any(not field.strip() for field in fields[1:]):
-        raise ValueError("O QR Code da NFC-e contém campos vazios.")
     return payload
 
 

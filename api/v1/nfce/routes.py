@@ -1,45 +1,22 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
+from celery import Celery
 from celery.result import AsyncResult
-from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, ConfigDict, field_validator
+from fastapi import APIRouter, Depends, HTTPException, status
 
-from config.celery import app as celery_app
-from services.nfce import normalize_access_key
 from services.tasks import consult_nfce_task
 
+from .dependencies import get_celery_app
+from .schemas import (
+    CapabilitiesResponse,
+    ConsultationQueuedResponse,
+    ConsultationRequest,
+    ModuleSupport,
+)
+
 router = APIRouter(prefix="/nfces", tags=["NFC-e"])
-
-
-class ModuleSupport(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    module: str
-    document: str
-    states: list[str]
-    access_key: bool = True
-    qr_code: bool = True
-
-
-class CapabilitiesResponse(BaseModel):
-    modules: list[ModuleSupport]
-
-
-class ConsultationRequest(BaseModel):
-    access_key: str
-
-    @field_validator("access_key")
-    @classmethod
-    def validate_access_key(cls, value: str) -> str:
-        return normalize_access_key(value)
-
-
-class ConsultationQueuedResponse(BaseModel):
-    task_id: str
-    status: str
-    status_url: str
 
 
 @router.get("/capabilities", response_model=CapabilitiesResponse)
@@ -80,11 +57,14 @@ def create_consultation(payload: ConsultationRequest) -> ConsultationQueuedRespo
 
 
 @router.get("/consultations/{task_id}")
-def consultation_status(task_id: str) -> dict[str, Any]:
+def consultation_status(
+    task_id: str,
+    celery: Annotated[Celery, Depends(get_celery_app)],
+) -> dict[str, Any]:
     """Return the current state and result of a queued consultation."""
 
     try:
-        task = AsyncResult(task_id, app=celery_app)
+        task = AsyncResult(task_id, app=celery)
         task_status = task.status
     except Exception as exc:
         raise HTTPException(
@@ -100,8 +80,3 @@ def consultation_status(task_id: str) -> dict[str, Any]:
             "message": str(task.result),
         }
     return response
-
-
-@router.get("/{unsupported_path}")
-def unsupported_nfce_path(unsupported_path: str) -> None:
-    raise HTTPException(status_code=404, detail="Rota de NFC-e não encontrada.")

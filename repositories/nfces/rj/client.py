@@ -1,0 +1,183 @@
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+import httpx
+from bs4 import BeautifulSoup
+
+from ..proxy import ProxyConfig
+from ..sp.headers import browser_headers
+from ..sp.parser import ParsedNFe, parse_nfe_html
+from . import parser
+from .errors import (
+    RetryableRJError,
+    RJConsultationExhaustedError,
+    RJInvalidAccessKeyError,
+    RJInvoiceNotFoundError,
+    RJPortalPageError,
+)
+
+logger = logging.getLogger(__name__)
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+BASE_URL = "https://consultadfe.fazenda.rj.gov.br"
+KEY_START_PATH = "consultaDFe/paginas/consultaChaveAcesso.faces"
+
+
+def _page(response: httpx.Response) -> BeautifulSoup:
+    return BeautifulSoup(response.content, "html.parser")
+
+
+def _request(
+    client: httpx.Client, method: str, path: str, **kwargs: Any
+) -> BeautifulSoup:
+    try:
+        kwargs.pop("follow_redirects", None)
+        response = client.request(method, path, follow_redirects=False, **kwargs)
+        for _ in range(5):
+            if response.status_code not in {301, 302, 303, 307, 308}:
+                break
+            location = response.headers.get("location")
+            if not location:
+                break
+            if location.startswith("http://consultadfe.fazenda.rj.gov.br"):
+                location = location.replace("http://", "https://", 1)
+            redirect_method = method if response.status_code in {307, 308} else "GET"
+            redirect_kwargs = kwargs if redirect_method == method else {}
+            response = client.request(
+                redirect_method,
+                location,
+                follow_redirects=False,
+                **redirect_kwargs,
+            )
+        response.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise RetryableRJError("Falha de transporte ao consultar a SEFAZ-RJ.") from exc
+    logger.debug(
+        "rj_nfce.http method=%s endpoint=%s status=%s bytes=%s",
+        method,
+        path,
+        response.status_code,
+        len(response.content),
+    )
+    return _page(response)
+
+
+def _form_fields(page: BeautifulSoup) -> dict[str, str]:
+    form = page.find("form")
+    if form is None:
+        raise RJPortalPageError("O portal não retornou um formulário de consulta.")
+    fields = {}
+    for input_node in form.find_all("input"):
+        name = input_node.get("name")
+        if name and input_node.get("type") == "hidden":
+            fields[name] = input_node.get("value", "")
+            if name.endswith("javax.faces.ViewState") or (
+                "javax.faces.ViewState:" in name
+            ):
+                fields["javax.faces.ViewState"] = input_node.get("value", "")
+    return fields
+
+
+def _form_action(page: BeautifulSoup, fallback: str) -> str:
+    form = page.find("form")
+    action = form.get("action") if form else None
+    return action or fallback
+
+
+def _validate_result(page: BeautifulSoup) -> None:
+    text = page.get_text(" ", strip=True)
+    if "não encontrado" in text.lower() or "não existe" in text.lower():
+        raise RJInvoiceNotFoundError("A NFC-e não foi encontrada na SEFAZ-RJ.")
+    if "chave de acesso" in text.lower() and not page.select_one(".chave"):
+        if "inválida" in text.lower() or "invalida" in text.lower():
+            raise RJInvalidAccessKeyError("A chave de acesso informada é inválida.")
+    if not page.select_one("#tabResult") or not page.select_one("#infos"):
+        raise RJPortalPageError("O portal não retornou o HTML de uma NFC-e.")
+
+
+def _query_key(client: httpx.Client, access_key: str) -> BeautifulSoup:
+    start = _request(client, "GET", KEY_START_PATH)
+    payload = _form_fields(start)
+    payload.update(
+        {
+            "formulario": "formulario",
+            "chaveAcesso": _format_key(access_key),
+            "j_idt41": "1",
+            "consultarBtn": "Consultar",
+        }
+    )
+    return _request(
+        client,
+        "POST",
+        _form_action(start, KEY_START_PATH),
+        data=payload,
+        follow_redirects=True,
+    )
+
+
+def _query_detailed(client: httpx.Client, summary: BeautifulSoup) -> BeautifulSoup:
+    """Open the detailed NFC-e page from the normal RJ result page."""
+
+    payload = _form_fields(summary)
+    payload.update({"j_idt16.x": "105", "j_idt16.y": "17"})
+    return _request(
+        client,
+        "POST",
+        _form_action(summary, "consultaDFe/paginas/resultadoNfce.faces"),
+        data=payload,
+        follow_redirects=True,
+    )
+
+
+def _format_key(access_key: str) -> str:
+    return " ".join(access_key[index : index + 4] for index in range(0, 44, 4))
+
+
+def collect(
+    access_key: str,
+    qr_code: str | None = None,
+    fallback: bool = False,
+    *,
+    max_attempts: int = 3,
+    timeout: float = 60,
+    proxies: tuple[ProxyConfig, ...] = (),
+) -> ParsedNFe:
+    """Consult an NFC-e in SEFAZ-RJ using its QR Code or access key."""
+
+    attempts = max(1, min(max_attempts, 5))
+    last_error: RetryableRJError | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            proxy = proxies[(attempt - 1) % len(proxies)] if proxies else None
+            options: dict[str, Any] = {
+                "base_url": BASE_URL,
+                "headers": browser_headers(),
+                "follow_redirects": True,
+                "http2": True,
+                "trust_env": False,
+                "timeout": timeout,
+            }
+            if proxy:
+                options["proxy"] = proxy.httpx_proxy()
+            with httpx.Client(**options) as client:
+                # RJ QR Codes are only used to obtain the access key. The
+                # normal key flow is required to reach resultadoDfeDetalhado.
+                summary = _query_key(client, access_key)
+                _validate_result(summary)
+                detailed = _query_detailed(client, summary)
+                if detailed.select_one("#NFe"):
+                    return parse_nfe_html(detailed)
+                return parser.parse_rj_nfce_html(detailed)
+        except RetryableRJError as exc:
+            last_error = exc
+            logger.warning(
+                "rj_nfce.attempt_failed attempt=%s/%s code=%s",
+                attempt,
+                attempts,
+                exc.code,
+            )
+    raise RJConsultationExhaustedError(
+        "Todas as tentativas de consulta da NFC-e no RJ falharam."
+    ) from last_error

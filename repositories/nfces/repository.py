@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from .proxy import ProxyConfig
+from .rj import collect as collect_rj
 from .sp import ParsedNFe, collect
 
 
@@ -28,6 +29,8 @@ class NFCeRepositoryFactory:
         if len(access_key) != 44 or not access_key.isdigit():
             raise ValueError("A chave de acesso deve conter 44 dígitos.")
         state_code = access_key[:2]
+        if state_code == "33":
+            return _RJRepository(proxies)
         if state_code != "35":
             raise ValueError(f"UF não suportada: {state_code}")
         return _SPRepository(proxies)
@@ -45,6 +48,25 @@ class _SPRepository:
         proxies: tuple[ProxyConfig, ...] = (),
     ) -> ParsedNFe:
         return collect(
+            access_key,
+            qr_code,
+            fallback=fallback,
+            proxies=proxies or self._proxies,
+        )
+
+
+class _RJRepository:
+    def __init__(self, proxies: tuple[ProxyConfig, ...] = ()) -> None:
+        self._proxies = proxies
+
+    def collect(
+        self,
+        access_key: str,
+        qr_code: str | None = None,
+        fallback: bool = False,
+        proxies: tuple[ProxyConfig, ...] = (),
+    ) -> ParsedNFe:
+        return collect_rj(
             access_key,
             qr_code,
             fallback=fallback,

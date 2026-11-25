@@ -130,6 +130,30 @@ Resposta da rota de polling. O campo bruto `status` pode ser:
 Em `SUCCESS`, `result` contém o documento NFC-e normalizado no contrato
 `ParsedNFe`. Ele possui campos comuns e pode conter campos opcionais da UF.
 
+### Variações entre estados
+
+Os portais de AM, RJ e SP não fornecem necessariamente os mesmos campos. O
+resultado segue um modelo comum para os dados compartilhados, mas pode conter
+campos opcionais ou específicos do estado consultado.
+
+- Campos compartilhados, como chave, emitente, produtos, totais e pagamentos,
+  são normalizados para a mesma estrutura.
+- Campos que possuem o mesmo significado, mas aparecem com nomes ou formatos
+  diferentes, são adaptados pelo parser estadual.
+- Campos exclusivos de uma UF aparecem somente quando aquela fonte os
+  disponibiliza, dentro da área correspondente do `result`.
+- A ausência de um campo específico em outra UF é esperada e não representa
+  falha da API; o valor pode ser `null` ou o campo pode não ser retornado.
+
+Por exemplo, um detalhe fiscal ou evento exposto apenas pelo portal do RJ pode
+estar presente em `result` para uma NFC-e do RJ e ausente em uma NFC-e de AM ou
+SP. O envelope da resposta, incluindo `schema_version`, `state`, status e
+timestamps, permanece estável.
+
+Novos campos opcionais e compatíveis não exigem mudança do envelope. Alterações
+incompatíveis em tipo, significado ou obrigatoriedade devem gerar uma nova
+versão de `schema_version`.
+
 Em `FAILURE`, `error` contém o tipo e a mensagem da falha:
 
 ```json

@@ -62,6 +62,41 @@ Campos opcionais podem variar conforme a SEFAZ e o conteúdo publicado pela
 nota. A API preserva essas variações dentro de `result`, sem alterar o
 envelope versionado da resposta.
 
+## Campos comuns e específicos por UF
+
+AM, RJ e SP não são obrigados a publicar exatamente os mesmos campos. Cada
+portal estadual possui HTML, nomenclatura e nível de detalhamento próprios.
+
+O tratamento segue três níveis:
+
+1. **Campo compartilhado:** quando o dado existe em mais de uma UF, ele é
+   convertido para o campo correspondente do `ParsedNFe`, como chave, número,
+   emitente, produtos, totais ou pagamentos.
+2. **Campo equivalente com apresentação diferente:** o parser estadual adapta
+   o nome, formato ou valor para o campo comum, preservando a estrutura
+   consumida pela API.
+3. **Campo exclusivo:** quando não existe equivalente comum, o campo é
+   mantido como opcional na estrutura específica ou na seção de informações
+   adicionais do resultado daquela UF. Ele não é artificialmente preenchido
+   para os demais estados.
+
+Assim, um detalhe fornecido somente pelo portal do RJ pode aparecer em uma
+consulta do RJ, enquanto fica ausente ou `null` em AM e SP. A ausência desse
+campo não representa erro: significa que o portal estadual não o publicou ou
+que a nota não contém aquele dado.
+
+### Regras para novos campos
+
+- Não alterar o significado de um campo comum para acomodar uma única UF.
+- Usar `null` ou campo opcional quando o portal não fornecer o dado.
+- Manter o campo específico próximo da área funcional correspondente, como
+  identificação, pagamento, evento ou informação adicional.
+- Atualizar o parser, o schema/documentação e os exemplos do estado afetado.
+- Preservar `schema_version` quando a mudança for apenas a inclusão de um
+  campo opcional compatível.
+- Criar uma nova versão do schema quando houver alteração incompatível de
+  tipo, significado, obrigatoriedade ou formato de um campo existente.
+
 ## Como adicionar uma UF
 
 1. Criar o pacote em `repositories/nfces/<uf>`.

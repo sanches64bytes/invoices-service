@@ -40,8 +40,13 @@ def capabilities() -> CapabilitiesResponse:
             ModuleSupport(
                 module="nfce",
                 document="NFC-e",
-                states=["AM", "RJ", "SP"],
+                states=["AL", "AM", "RJ", "SP"],
                 state_support=[
+                    StateSupport(
+                        state="AL",
+                        document_version="4.00",
+                        response_type="detailed",
+                    ),
                     StateSupport(
                         state="AM",
                         document_version="4.00",

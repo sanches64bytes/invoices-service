@@ -9,6 +9,7 @@ Nota Fiscal de Consumidor Eletrônica.
 
 | UF | Prefixo da chave | Entrada | Resposta | Estratégia |
 | --- | --- | --- | --- | --- |
+| AL | `27` | chave e QR Code | detalhada | Consulta HTML direta; QR Code consulta o mesmo documento detalhado |
 | AM | `13` | chave e QR Code | detalhada | QR valida a chave; consulta detalhada usa chave e captcha |
 | RJ | `33` | chave e QR Code | detalhada | QR valida a chave; consulta detalhada usa fluxo normal pela chave |
 | SP | `35` | chave e QR Code | detalhada | QR tem prioridade; sem QR usa chave e captcha |

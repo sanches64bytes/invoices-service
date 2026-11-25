@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Protocol
 
+from .al import collect as collect_al
 from .am import collect as collect_am
 from .proxy import ProxyConfig
 from .rj import collect as collect_rj
@@ -32,6 +33,8 @@ class NFCeRepositoryFactory:
         if len(access_key) != 44 or not access_key.isdigit():
             raise ValueError("A chave de acesso deve conter 44 dígitos.")
         state_code = access_key[:2]
+        if state_code == "27":
+            return _ALRepository(proxies)
         if state_code == "13":
             return _AMRepository(proxies)
         if state_code == "33":
@@ -54,6 +57,27 @@ class _SPRepository:
         on_attempt: Callable[[int], None] | None = None,
     ) -> ParsedNFe:
         return collect(
+            access_key,
+            qr_code,
+            fallback=fallback,
+            proxies=proxies or self._proxies,
+            on_attempt=on_attempt,
+        )
+
+
+class _ALRepository:
+    def __init__(self, proxies: tuple[ProxyConfig, ...] = ()) -> None:
+        self._proxies = proxies
+
+    def collect(
+        self,
+        access_key: str,
+        qr_code: str | None = None,
+        fallback: bool = False,
+        proxies: tuple[ProxyConfig, ...] = (),
+        on_attempt: Callable[[int], None] | None = None,
+    ) -> ParsedNFe:
+        return collect_al(
             access_key,
             qr_code,
             fallback=fallback,

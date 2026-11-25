@@ -57,7 +57,7 @@ Exemplo:
     {
       "module": "nfce",
       "document": "NFC-e",
-      "states": ["AM", "RJ", "SP"],
+      "states": ["AL", "AM", "RJ", "SP"],
       "state_support": [
         {
           "state": "RJ",

@@ -8,9 +8,9 @@ Atualmente, o desenvolvimento está concentrado no módulo de consulta de NFC-e 
 
 ## Módulo de NFC-e
 
-Os repositórios implementados são os da SEFAZ do Amazonas, em
-`repositories/nfces/am`, de São Paulo, em `repositories/nfces/sp`, e do Rio
-de Janeiro, em `repositories/nfces/rj`.
+Os repositórios implementados são os da SEFAZ de Alagoas, em
+`repositories/nfces/al`, do Amazonas, em `repositories/nfces/am`, de São Paulo,
+em `repositories/nfces/sp`, e do Rio de Janeiro, em `repositories/nfces/rj`.
 A entrada pública é `NFCeRepositoryFactory`, que valida a chave de acesso,
 seleciona a UF e retorna o documento normalizado como `ParsedNFe`.
 

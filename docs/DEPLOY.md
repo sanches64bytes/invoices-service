@@ -74,6 +74,11 @@ Variáveis suportadas:
 
 Não versione `.env`. Use `.env.example` como referência.
 
+O portal legado da SEFAZ-AP atualmente apresenta uma cadeia de certificado TLS
+incompleta para clientes HTTP. Por isso, o cliente AP possui uma exceção local
+de verificação TLS (`verify=False`). Essa exceção não é aplicada aos demais
+estados; o ideal é removê-la quando o certificado do portal for corrigido.
+
 ## Verificação após deploy
 
 ```bash

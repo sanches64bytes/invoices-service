@@ -28,6 +28,10 @@ BASE_URL = "https://www.sefaz.ap.gov.br"
 CONSULTATION_PATH = "/sate/fis/FISf_ConsultarNFCE.do"
 SUBMIT_PATH = "/sate/fis/FISf_ExibirNFCE.do"
 CAPTCHA_PATH = "/sate/servicos/JCaptcha"
+# The SEFAZ-AP endpoint currently presents an incomplete/untrusted certificate
+# chain to httpx, although it is accepted by the browser used for the capture.
+# Keep this exception local to AP instead of weakening TLS for other states.
+VERIFY_TLS = False
 
 
 def _page(response: httpx.Response) -> BeautifulSoup:
@@ -159,6 +163,7 @@ def collect(
                 "follow_redirects": True,
                 "trust_env": False,
                 "timeout": timeout,
+                "verify": VERIFY_TLS,
             }
             if proxy:
                 options["proxy"] = proxy.httpx_proxy()

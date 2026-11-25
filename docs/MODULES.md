@@ -12,6 +12,7 @@ Nota Fiscal de Consumidor Eletrônica.
 | AC | `12` | chave | detalhada | Portal legado JSF, com captcha de imagem |
 | AL | `27` | chave e QR Code | detalhada | Consulta HTML direta; QR Code consulta o mesmo documento detalhado |
 | AM | `13` | chave e QR Code | detalhada | QR valida a chave; consulta detalhada usa chave e captcha |
+| AP | `16` | chave | detalhada | Portal SATE, com captcha de imagem |
 | RJ | `33` | chave e QR Code | detalhada | QR valida a chave; consulta detalhada usa fluxo normal pela chave |
 | SP | `35` | chave e QR Code | detalhada | QR tem prioridade; sem QR usa chave e captcha |
 

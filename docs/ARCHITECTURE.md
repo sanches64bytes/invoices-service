@@ -63,6 +63,7 @@ Cada UF implementa o mesmo contrato `NFCeRepository.collect`. A fábrica
 | --- | --- | --- |
 | `12` | AC | `repositories/nfces/ac` |
 | `27` | AL | `repositories/nfces/al` |
+| `16` | AP | `repositories/nfces/ap` |
 | `13` | AM | `repositories/nfces/am` |
 | `33` | RJ | `repositories/nfces/rj` |
 | `35` | SP | `repositories/nfces/sp` |

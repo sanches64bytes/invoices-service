@@ -30,6 +30,12 @@ class NFCeQuery:
     ) -> NFCeQuery:
         normalized_qr_code = normalize_qr_code(qr_code) if qr_code is not None else None
         normalized_key = normalize_access_key(access_key or normalized_qr_code)
+        if normalized_qr_code:
+            qr_key = normalize_access_key(normalized_qr_code)
+            if access_key and normalized_key != qr_key:
+                raise ValueError(
+                    "A chave de acesso não corresponde ao QR Code informado."
+                )
         return cls(
             access_key=normalized_key,
             qr_code=normalized_qr_code,

@@ -203,7 +203,9 @@ def details(client: httpx.Client, payload: dict[str, Any]) -> BeautifulSoup:
 def _run(
     client: httpx.Client, access_key: str, qr_code: str | None, fallback: bool
 ) -> parser.ParsedNFe:
-    if qr_code and not fallback:
+    if qr_code:
+        # A QR Code has priority over the key/captcha flow. If it fails, the
+        # caller receives the QR error and no fallback by access key is used.
         initialize_session(client)
         summary = query(client, qr_code=qr_code)
     else:

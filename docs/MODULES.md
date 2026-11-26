@@ -27,6 +27,7 @@ resumido.
 | RJ | `33` | chave e QR Code | detalhada | QR valida a chave; consulta detalhada usa fluxo normal pela chave |
 | SP | `35` | chave e QR Code | detalhada | QR tem prioridade; sem QR usa chave e captcha |
 | GO | `52` | somente QR Code | detalhada | QR abre o DANFE e o render detalhado; chave manual usa Turnstile |
+| MS | `50` | somente QR Code | resumida | QR retorna a DANFE resumida; chave manual usa reCAPTCHA |
 
 As capacidades publicadas pela API são a fonte operacional para verificar
 suporte disponível:
@@ -162,3 +163,13 @@ esse HTML e reutiliza o contrato normalizado `ParsedNFe`.
 O prefixo `52` identifica Goiás e a integração é controlada pelo registro
 `nfce.go.enabled`. A consulta somente pela chave não é aceita porque o portal
 manual exige Cloudflare Turnstile.
+
+### Mato Grosso do Sul
+
+O módulo do Mato Grosso do Sul usa `www.dfe.ms.gov.br/nfce/qrcode/`. O QR Code
+retorna diretamente uma DANFE NFC-e em HTML, com emitente, item, totais,
+pagamento, consumidor, chave, protocolo e informações da SEFAZ.
+
+O prefixo `50` identifica o MS e a integração é controlada pelo registro
+`nfce.ms.enabled`. A consulta somente pela chave não é automatizada porque o
+portal normal exige Google reCAPTCHA v2 e sessão JSF.

@@ -9,6 +9,7 @@ STATE_SETTING_KEYS = {
     "BA": "nfce.ba.enabled",
     "CE": "nfce.ce.enabled",
     "GO": "nfce.go.enabled",
+    "MS": "nfce.ms.enabled",
     "AC": "nfce.ac.enabled",
     "AL": "nfce.al.enabled",
     "AM": "nfce.am.enabled",

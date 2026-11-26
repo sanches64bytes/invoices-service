@@ -29,6 +29,7 @@ resumido.
 | GO | `52` | somente QR Code | detalhada | QR abre o DANFE e o render detalhado; chave manual usa Turnstile |
 | MS | `50` | somente QR Code | resumida | QR retorna a DANFE resumida; chave manual usa reCAPTCHA |
 | PA | `15` | somente QR Code | resumida | QR retorna a DANFE resumida; chave manual usa Turnstile |
+| PE | `26` | somente QR Code | detalhada | QR retorna XML nfeProc completo; chave manual usa reCAPTCHA |
 
 As capacidades publicadas pela API são a fonte operacional para verificar
 suporte disponível:
@@ -185,3 +186,13 @@ versão 2 observado na captura.
 O prefixo `15` identifica o Pará e a integração é controlada pelo registro
 `nfce.pa.enabled`. A consulta somente pela chave não é automatizada porque o
 portal exige Cloudflare Turnstile.
+
+### Pernambuco
+
+O módulo de Pernambuco usa `nfce.sefaz.pe.gov.br/nfce/consulta`. O QR Code
+retorna diretamente um XML `nfeProc` completo, com assinatura, protocolo,
+produtos, tributos, pagamentos e informações específicas de combustíveis.
+
+O prefixo `26` identifica Pernambuco e a integração é controlada pelo registro
+`nfce.pe.enabled`. A consulta manual pela chave usa Google reCAPTCHA e não é
+automatizada.

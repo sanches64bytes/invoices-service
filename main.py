@@ -1,3 +1,4 @@
+#!.venv/bin/python
 from api import api
 from cli import app as cli_app
 from config.celery import app as celery_app

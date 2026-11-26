@@ -22,6 +22,23 @@ class StateSupport(BaseModel):
     response_type: Literal["summary", "detailed"] = Field(
         description="Level of fiscal data returned by the state integration."
     )
+    access_key_only: bool = Field(
+        description="Whether a request containing only the access key works."
+    )
+    qr_code_only: bool = Field(
+        description="Whether a request containing only the QR Code works."
+    )
+    access_key_and_qr_code: bool = Field(
+        description="Whether a request containing both inputs works."
+    )
+    qr_code_status: Literal[
+        "unsupported", "validation_only", "detailed_consultation"
+    ] = Field(
+        description=(
+            "How the QR Code is used: unsupported, only key validation, or "
+            "detailed consultation."
+        )
+    )
 
 
 class ModuleSupport(BaseModel):

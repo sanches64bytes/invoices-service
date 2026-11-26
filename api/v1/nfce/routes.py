@@ -27,6 +27,17 @@ from .schemas import (
 
 router = APIRouter(prefix="/nfces", tags=["NFC-e"])
 
+STATE_INPUT_CAPABILITIES = {
+    "AC": (True, False, False, "unsupported"),
+    "AL": (True, True, True, "detailed_consultation"),
+    "AM": (True, True, True, "validation_only"),
+    "AP": (True, False, False, "unsupported"),
+    "BA": (True, True, True, "detailed_consultation"),
+    "CE": (True, True, True, "validation_only"),
+    "RJ": (True, True, True, "validation_only"),
+    "SP": (True, True, True, "detailed_consultation"),
+}
+
 
 @router.get(
     "/capabilities",
@@ -52,6 +63,10 @@ def capabilities() -> CapabilitiesResponse:
                         document_version="4.00",
                         response_type="detailed",
                         enabled=get_state_enabled(state),
+                        access_key_only=STATE_INPUT_CAPABILITIES[state][0],
+                        qr_code_only=STATE_INPUT_CAPABILITIES[state][1],
+                        access_key_and_qr_code=STATE_INPUT_CAPABILITIES[state][2],
+                        qr_code_status=STATE_INPUT_CAPABILITIES[state][3],
                     )
                     for state in sorted(supported_states())
                 ],

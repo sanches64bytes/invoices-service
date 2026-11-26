@@ -1,7 +1,7 @@
 # API v1
 
 Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
-serviço é `v0.1.12`.
+serviço é `v0.1.13`.
 
 ## Execução
 
@@ -66,7 +66,8 @@ antes de serem enfileiradas.
 Schemas internos:
 
 - `ModuleSupport`: módulo, documento, UFs e formas de consulta;
-- `StateSupport`: UF, `enabled`, `document_version` e `response_type`;
+- `StateSupport`: UF, status, versão do documento, nível de resposta, formas
+  de entrada e uso do QR Code;
 - `ConsultationError`: `type` e `message` de uma falha.
 
 Exemplo:
@@ -84,7 +85,11 @@ Exemplo:
           "state": "RJ",
           "enabled": true,
           "document_version": "4.00",
-          "response_type": "detailed"
+          "response_type": "detailed",
+          "access_key_only": true,
+          "qr_code_only": true,
+          "access_key_and_qr_code": true,
+          "qr_code_status": "validation_only"
         }
       ],
       "access_key": true,

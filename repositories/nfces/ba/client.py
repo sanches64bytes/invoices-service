@@ -68,7 +68,8 @@ def _form(page: BeautifulSoup, fallback: str) -> tuple[str, dict[str, str]]:
         for node in form.find_all("input")
         if node.get("name") and node.get("type") == "hidden"
     }
-    return urljoin(BASE_URL, form.get("action") or fallback), fields
+    form_url = urljoin(BASE_URL, fallback)
+    return urljoin(form_url, form.get("action") or fallback), fields
 
 
 def _format_key(access_key: str) -> str:

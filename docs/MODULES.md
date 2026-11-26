@@ -28,6 +28,7 @@ resumido.
 | SP | `35` | chave e QR Code | detalhada | QR tem prioridade; sem QR usa chave e captcha |
 | GO | `52` | somente QR Code | detalhada | QR abre o DANFE e o render detalhado; chave manual usa Turnstile |
 | MS | `50` | somente QR Code | resumida | QR retorna a DANFE resumida; chave manual usa reCAPTCHA |
+| PA | `15` | somente QR Code | resumida | QR retorna a DANFE resumida; chave manual usa Turnstile |
 
 As capacidades publicadas pela API são a fonte operacional para verificar
 suporte disponível:
@@ -173,3 +174,14 @@ pagamento, consumidor, chave, protocolo e informações da SEFAZ.
 O prefixo `50` identifica o MS e a integração é controlada pelo registro
 `nfce.ms.enabled`. A consulta somente pela chave não é automatizada porque o
 portal normal exige Google reCAPTCHA v2 e sessão JSF.
+
+### Pará
+
+O módulo do Pará usa o endpoint público
+`app.sefa.pa.gov.br/consulta-nfce-api/api/extranet/qrcode`. O QR Code retorna
+diretamente a DANFE NFC-e resumida em HTML, sem captcha para o payload de
+versão 2 observado na captura.
+
+O prefixo `15` identifica o Pará e a integração é controlada pelo registro
+`nfce.pa.enabled`. A consulta somente pela chave não é automatizada porque o
+portal exige Cloudflare Turnstile.

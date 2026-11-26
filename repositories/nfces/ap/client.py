@@ -32,6 +32,9 @@ CAPTCHA_PATH = "/sate/servicos/JCaptcha"
 # chain to httpx, although it is accepted by the browser used for the capture.
 # Keep this exception local to AP instead of weakening TLS for other states.
 VERIFY_TLS = False
+DEFAULT_MAX_ATTEMPTS = 8
+MAX_ATTEMPTS = 10
+CAPTCHA_ROTATIONS = 4
 
 
 def _page(response: httpx.Response) -> BeautifulSoup:
@@ -56,19 +59,6 @@ def _request(
     return response
 
 
-def _format_access_key(access_key: str) -> str:
-    cnpj = access_key[6:20]
-    cnpj = f"{cnpj[:2]}.{cnpj[2:5]}.{cnpj[5:8]}/{cnpj[8:12]}-{cnpj[12:]}"
-    number = access_key[25:34]
-    number = f"{number[:3]}.{number[3:6]}.{number[6:]}"
-    code = access_key[34:44]
-    code = f"{code[:3]}.{code[3:6]}.{code[6:9]}-{code[9]}"
-    return (
-        f"{access_key[:2]}-{access_key[2:6]}-{cnpj}-{access_key[20:22]}-"
-        f"{access_key[22:25]}-{number}-{code}"
-    )
-
-
 def _captcha_candidates(client: httpx.Client) -> list[str]:
     try:
         response = _request(client, "GET", CAPTCHA_PATH)
@@ -90,50 +80,85 @@ def _captcha_candidates(client: httpx.Client) -> list[str]:
         contrasted.point(lambda pixel: 255 if pixel > 120 else 0),
         contrasted.point(lambda pixel: 255 if pixel > 170 else 0),
     )
-    candidates: list[str] = []
+    candidates: dict[str, float] = {}
+    ocr_config = (
+        "-c tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        "abcdefghijklmnopqrstuvwxyz0123456789"
+    )
     for variant in variants:
         for psm in (6, 7, 8, 10, 11, 13):
-            value = pytesseract.image_to_string(
+            data = pytesseract.image_to_data(
                 variant,
-                lang="por",
-                config=(
-                    f"--psm {psm} "
-                    "-c tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-                    "abcdefghijklmnopqrstuvwxyz0123456789"
-                ),
+                lang="eng",
+                config=f"--psm {psm} {ocr_config}",
+                output_type=pytesseract.Output.DICT,
             )
-            value = re.sub(r"[^A-Za-z0-9]", "", value).lower()
-            if len(value) == 4 and value not in candidates:
-                candidates.append(value)
+            parts: list[str] = []
+            confidence: list[float] = []
+            for text, raw_confidence in zip(data["text"], data["conf"], strict=False):
+                normalized = re.sub(r"[^A-Za-z0-9]", "", text)
+                if normalized:
+                    parts.append(normalized)
+                    try:
+                        confidence.append(float(raw_confidence))
+                    except ValueError:
+                        confidence.append(0.0)
+            value = "".join(parts).lower()
+            if len(value) == 4:
+                score = sum(confidence) / len(confidence) if confidence else 0.0
+                candidates[value] = max(score, candidates.get(value, 0.0))
     if not candidates:
         raise APCaptchaError("Não foi possível interpretar o captcha da SEFAZ-AP.")
-    return candidates
+    return sorted(candidates, key=candidates.get, reverse=True)
 
 
-def _query(client: httpx.Client, access_key: str) -> BeautifulSoup:
-    _request(
-        client,
-        "GET",
-        CONSULTATION_PATH,
-        params={"limparSessao": "true", "chNFe": access_key},
-    )
-    for captcha in _captcha_candidates(client):
+def _query(
+    client: httpx.Client,
+    access_key: str,
+    captcha_rotations: int = CAPTCHA_ROTATIONS,
+) -> BeautifulSoup:
+    """Query the portal, rotating the captcha session when OCR fails."""
+
+    for rotation in range(1, captcha_rotations + 1):
+        # limparSessao creates a fresh portal session and therefore a fresh
+        # captcha association. Never reuse a captcha after a rejection.
+        _request(
+            client,
+            "GET",
+            CONSULTATION_PATH,
+            params={"limparSessao": "true", "chNFe": access_key},
+        )
+        candidates = _captcha_candidates(client)
+        captcha = candidates[0]
+        logger.debug(
+            "ap_nfce.captcha_rotation rotation=%s/%s candidates=%s",
+            rotation,
+            captcha_rotations,
+            len(candidates),
+        )
         response = _request(
             client,
             "POST",
             SUBMIT_PATH,
             data={
-                "edtID": _format_access_key(access_key),
+                # O portal recebe a chave sem máscara no POST. A máscara é
+                # usada apenas na apresentação do formulário após a consulta.
+                "edtID": access_key,
                 "edtCaptchaResponse": captcha,
                 "hidAcao": "consultar",
                 "hidHistorico": "-1",
                 "btnConsultar": "Consultar",
             },
+            headers={
+                "Origin": BASE_URL,
+                "Referer": f"{BASE_URL}{CONSULTATION_PATH}",
+            },
         )
         page = _page(response)
         if page.select_one("input[name='edtNumero']"):
             return page
-        time.sleep(0.5)
+        if rotation < captcha_rotations:
+            time.sleep(0.5)
     raise APCaptchaError("O captcha informado foi rejeitado pela SEFAZ-AP.")
 
 
@@ -142,7 +167,7 @@ def collect(
     qr_code: str | None = None,
     fallback: bool = False,
     *,
-    max_attempts: int = 3,
+    max_attempts: int = DEFAULT_MAX_ATTEMPTS,
     timeout: float = 60,
     proxies: tuple[ProxyConfig, ...] = (),
     on_attempt: Callable[[int], None] | None = None,
@@ -150,7 +175,7 @@ def collect(
     """Consult a detailed NFC-e through the SATE HTML portal."""
 
     del fallback, qr_code
-    attempts = max(1, min(max_attempts, 5))
+    attempts = max(1, min(max_attempts, MAX_ATTEMPTS))
     last_error: RetryableAPError | None = None
     for attempt in range(1, attempts + 1):
         if on_attempt is not None:

@@ -14,3 +14,9 @@ wheels/
 
 # Developer environment
 **/.vscode
+
+# Runtime databases (never version local persistence)
+data/
+*.db
+*.sqlite
+*.sqlite3

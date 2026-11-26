@@ -13,6 +13,9 @@ class StateSupport(BaseModel):
     """Capabilities of the NFC-e response for one Brazilian state."""
 
     state: str
+    enabled: bool = Field(
+        description="Whether this state currently accepts new consultation tasks."
+    )
     document_version: str = Field(
         description="Version of the fiscal document layout supported by the state."
     )

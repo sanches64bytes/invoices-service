@@ -39,3 +39,9 @@ def available_states() -> tuple[str, ...]:
     """Return enabled UFs in stable code order."""
 
     return tuple(state for state in STATE_BY_CODE.values() if state_enabled(state))
+
+
+def supported_states() -> tuple[str, ...]:
+    """Return every implemented state, including disabled integrations."""
+
+    return tuple(STATE_BY_CODE.values())

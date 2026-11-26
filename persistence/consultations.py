@@ -13,12 +13,19 @@ logger = logging.getLogger(__name__)
 
 
 def create_consultation(
-    *, task_id: str, access_key: str, qr_code: str | None, state: str, submitted_at: str
+    *,
+    task_id: str,
+    client_id: int | None,
+    access_key: str,
+    qr_code: str | None,
+    state: str,
+    submitted_at: str,
 ) -> None:
     with SessionLocal.begin() as session:
         session.add(
             ConsultationRecord(
                 task_id=task_id,
+                client_id=client_id,
                 access_key=access_key,
                 qr_code=qr_code,
                 state=state,
@@ -67,11 +74,14 @@ def fail_consultation(
     )
 
 
-def get_consultation(task_id: str) -> ConsultationRecord | None:
+def get_consultation(
+    task_id: str, client_id: int | None = None
+) -> ConsultationRecord | None:
     with SessionLocal() as session:
-        return session.scalar(
-            select(ConsultationRecord).where(ConsultationRecord.task_id == task_id)
-        )
+        query = select(ConsultationRecord).where(ConsultationRecord.task_id == task_id)
+        if client_id is not None:
+            query = query.where(ConsultationRecord.client_id == client_id)
+        return session.scalar(query)
 
 
 def safe_update(task_id: str, values: Mapping[str, object]) -> None:

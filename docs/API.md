@@ -1,7 +1,7 @@
 # API v1
 
 Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
-serviço é `v0.1.5`.
+serviço é `v0.1.7`.
 
 ## Execução
 
@@ -24,6 +24,22 @@ Documentação interativa:
 | `POST` | `/v1/nfces/consultations` | Enfileirar uma consulta |
 | `GET` | `/v1/nfces/consultations/{task_id}` | Consultar o status por polling |
 
+## Autenticação e propriedade
+
+As rotas de envio e polling exigem:
+
+```http
+Authorization: Bearer SEU_TOKEN_DE_AUTENTICACAO
+```
+
+O token identifica o cliente. O polling só retorna uma tarefa quando o token
+pertence ao mesmo cliente que a criou. Tarefas de outro cliente respondem como
+não encontradas, assim como tarefas sem registro persistido. Tokens inválidos
+ou ausentes retornam `401`.
+
+Tokens são gerados pelo CLI com entropia criptograficamente segura e o valor
+bruto é exibido apenas uma vez. O banco armazena somente o hash do token.
+
 ## Versionamento dos schemas
 
 Todas as respostas JSON possuem o campo fixo `schema_version`. A versão atual
@@ -44,13 +60,13 @@ Resposta de `GET /v1/nfces/capabilities`.
 - `modules[].access_key` e `modules[].qr_code`: formas de entrada aceitas.
 
 As UFs listadas são filtradas pela configuração da instalação. Com
-`NFCE__AP_ENABLED=false`, por exemplo, `AP` não aparece e chaves com prefixo
-`16` são rejeitadas antes de serem enfileiradas.
+`NFCE__AP_ENABLED=false`, por exemplo, `AP` aparece com `enabled: false` e
+chaves com prefixo `16` são rejeitadas antes de serem enfileiradas.
 
 Schemas internos:
 
 - `ModuleSupport`: módulo, documento, UFs e formas de consulta;
-- `StateSupport`: UF, `document_version` e `response_type`;
+- `StateSupport`: UF, `enabled`, `document_version` e `response_type`;
 - `ConsultationError`: `type` e `message` de uma falha.
 
 Exemplo:
@@ -66,6 +82,7 @@ Exemplo:
       "state_support": [
         {
           "state": "RJ",
+          "enabled": true,
           "document_version": "4.00",
           "response_type": "detailed"
         }
@@ -159,6 +176,27 @@ timestamps, permanece estável.
 Novos campos opcionais e compatíveis não exigem mudança do envelope. Alterações
 incompatíveis em tipo, significado ou obrigatoriedade devem gerar uma nova
 versão de `schema_version`.
+
+## Webhook
+
+O webhook é opcional e configurado por cliente no CLI. Eventos são enviados
+somente quando a consulta termina: `consultation.completed` ou
+`consultation.failed`.
+
+Headers enviados:
+
+```http
+Content-Type: application/json
+X-Invoice-Service-Webhook-Token: TOKEN_DO_WEBHOOK
+X-Invoice-Service-Event: consultation.completed
+```
+
+O payload possui `schema_version`, `event`, `task_id`, `status`, `state`,
+`response_type`, `attempts`, timestamps e `result` em caso de sucesso. Em caso
+de falha, `result` é substituído por `error`, contendo `type` e `message`.
+
+O serviço considera o webhook entregue com resposta HTTP `2xx`. Falhas de
+entrega são registradas sem alterar o resultado da tarefa.
 
 Em `FAILURE`, `error` contém o tipo e a mensagem da falha:
 

@@ -2,10 +2,30 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Integer, String, Text
+from sqlalchemy import Boolean, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .database import Base
+
+
+class ClientRecord(Base):
+    """Client credentials and optional webhook destination."""
+
+    __tablename__ = "clients"
+
+    client_id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=True
+    )
+    auth_token_hash: Mapped[str] = mapped_column(
+        String(64), unique=True, index=True, nullable=False
+    )
+    webhook_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    webhook_token: Mapped[str | None] = mapped_column(Text, nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        default=datetime.utcnow, onupdate=datetime.utcnow
+    )
 
 
 class ConsultationRecord(Base):
@@ -14,6 +34,7 @@ class ConsultationRecord(Base):
     __tablename__ = "consultations"
 
     task_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    client_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
     access_key: Mapped[str] = mapped_column(String(44), index=True)
     qr_code: Mapped[str | None] = mapped_column(Text, nullable=True)
     state: Mapped[str] = mapped_column(String(2), index=True)

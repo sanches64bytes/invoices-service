@@ -104,12 +104,12 @@ Cliente consulta GET /consultations/{task_id}
 
 O Redis é usado como broker e backend de resultados. O SQLAlchemy persiste o
 controle das consultas e permite trocar SQLite por PostgreSQL usando apenas
-`DATABASE_URL`. O polling prioriza o registro persistido e usa o Celery como
-fallback para tarefas antigas ou registros ainda não migrados.
+`DATABASE_URL`. O polling usa o registro persistido como fonte de verdade e
+não consulta tarefas sem vínculo com o cliente autenticado.
 
-`NFCE__AP_ENABLED=false` remove o Amapá das capacidades e rejeita chaves com
-prefixo `16` antes do enfileiramento. A flag desabilita o estado sem remover o
-módulo do código.
+`NFCE__AP_ENABLED=false` marca o Amapá como `enabled: false` nas capacidades e
+rejeita chaves com prefixo `16` antes do enfileiramento. A flag desabilita o
+estado sem remover o módulo do código.
 
 As alterações do schema são controladas por Alembic em `migrations/`. A camada
 `persistence` aplica `upgrade head` na inicialização e não usa mais

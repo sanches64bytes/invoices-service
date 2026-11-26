@@ -5,21 +5,21 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 from uuid import uuid4
 
-from celery import Celery
-from celery.result import AsyncResult
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from config.settings import state_enabled
 from persistence.consultations import (
     create_consultation as persist_consultation,
 )
 from persistence.consultations import (
     get_consultation,
 )
-from repositories.nfces.support import available_states
+from persistence.models import ClientRecord
+from repositories.nfces.support import supported_states
 from services.nfce import state_from_access_key
 from services.tasks import consult_nfce_task
 
-from .dependencies import get_celery_app
+from .dependencies import get_authenticated_client
 from .schemas import (
     CapabilitiesResponse,
     ConsultationQueuedResponse,
@@ -49,14 +49,15 @@ def capabilities() -> CapabilitiesResponse:
             ModuleSupport(
                 module="nfce",
                 document="NFC-e",
-                states=sorted(available_states()),
+                states=sorted(supported_states()),
                 state_support=[
                     StateSupport(
                         state=state,
                         document_version="4.00",
                         response_type="detailed",
+                        enabled=state_enabled(state),
                     )
-                    for state in sorted(available_states())
+                    for state in sorted(supported_states())
                 ],
             )
         ]
@@ -73,7 +74,10 @@ def capabilities() -> CapabilitiesResponse:
         "o resultado deve ser acompanhado pela rota de polling."
     ),
 )
-def create_consultation(payload: ConsultationRequest) -> ConsultationQueuedResponse:
+def create_consultation(
+    payload: ConsultationRequest,
+    client: Annotated[ClientRecord, Depends(get_authenticated_client)],
+) -> ConsultationQueuedResponse:
     """Validate an access key and enqueue its NFC-e consultation."""
 
     submitted_at = datetime.now(UTC).isoformat()
@@ -82,6 +86,7 @@ def create_consultation(payload: ConsultationRequest) -> ConsultationQueuedRespo
     try:
         persist_consultation(
             task_id=task_id,
+            client_id=client.client_id,
             access_key=payload.access_key,
             qr_code=payload.qr_code,
             state=state,
@@ -89,7 +94,8 @@ def create_consultation(payload: ConsultationRequest) -> ConsultationQueuedRespo
         )
         task = consult_nfce_task.apply_async(
             args=(payload.access_key, payload.qr_code),
-            headers={"submitted_at": submitted_at},
+            kwargs={"client_id": client.client_id},
+            headers={"submitted_at": submitted_at, "client_id": client.client_id},
             task_id=task_id,
         )
     except Exception as exc:
@@ -117,68 +123,33 @@ def create_consultation(payload: ConsultationRequest) -> ConsultationQueuedRespo
 )
 def consultation_status(
     task_id: str,
-    celery: Annotated[Celery, Depends(get_celery_app)],
+    client: Annotated[ClientRecord, Depends(get_authenticated_client)],
 ) -> ConsultationStatusResponse:
     """Return the current state and result of a queued consultation."""
 
-    record = get_consultation(task_id)
-    if record is not None:
-        response: dict[str, Any] = {
-            "task_id": task_id,
-            "status": record.status,
-            "state": record.state,
-            "response_status": record.response_status,
-            "response_type": record.response_type,
-            "attempts": record.attempts,
-            "submitted_at": record.submitted_at,
-            "started_at": record.started_at,
-            "finished_at": record.finished_at,
-        }
-        if record.result_json:
-            response["result"] = json.loads(record.result_json)
-        if record.error_type:
-            response["error"] = {
-                "type": record.error_type,
-                "message": record.error_message or "",
-            }
-        return ConsultationStatusResponse(**response)
-
-    try:
-        task = AsyncResult(task_id, app=celery)
-        task_status = task.status
-    except Exception as exc:
+    record = get_consultation(task_id, client.client_id)
+    if record is None:
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="O backend da fila está indisponível.",
-        ) from exc
-    info = task.info if isinstance(task.info, dict) else {}
-    status_map = {
-        "PENDING": "queued",
-        "STARTED": "processing",
-        "RETRY": "retrying",
-        "SUCCESS": "completed",
-        "FAILURE": "failed",
-    }
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Consulta não encontrada para este cliente.",
+        )
+
     response: dict[str, Any] = {
         "task_id": task_id,
-        "status": task_status,
-        "state": info.get("state"),
-        "response_status": status_map.get(task_status, task_status.lower()),
-        "response_type": info.get("response_type"),
-        "attempts": info.get("attempts", 0),
-        "submitted_at": info.get("submitted_at"),
-        "started_at": info.get("started_at"),
-        "finished_at": info.get("finished_at"),
+        "status": record.status,
+        "state": record.state,
+        "response_status": record.response_status,
+        "response_type": record.response_type,
+        "attempts": record.attempts,
+        "submitted_at": record.submitted_at,
+        "started_at": record.started_at,
+        "finished_at": record.finished_at,
     }
-    if task.successful():
-        result = task.result if isinstance(task.result, dict) else {}
-        metadata = result.get("metadata", {})
-        if isinstance(metadata, dict):
-            response.update(metadata)
-        response["result"] = result.get("data", result)
-    elif task.failed():
+    if record.result_json:
+        response["result"] = json.loads(record.result_json)
+    if record.error_type:
         response["error"] = {
-            "type": type(task.result).__name__,
-            "message": str(task.result),
+            "type": record.error_type,
+            "message": record.error_message or "",
         }
-    return response
+    return ConsultationStatusResponse(**response)

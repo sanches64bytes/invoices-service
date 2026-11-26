@@ -5,10 +5,21 @@ from typing import Annotated
 import typer
 
 from config.settings import STATE_FLAG_FIELDS, set_state_enabled, state_enabled
+from persistence import init_db
+from persistence.clients import (
+    create_client,
+    delete_client,
+    get_client_by_id,
+    list_clients,
+    save_webhook,
+    update_client,
+)
 
 app = typer.Typer(help="Gerencia as configurações do serviço.")
 state_app = typer.Typer(help="Ativa ou desativa integrações estaduais de NFC-e.")
+client_app = typer.Typer(help="Gerencia clientes e seus webhooks.")
 app.add_typer(state_app, name="state")
+app.add_typer(client_app, name="client")
 
 
 @state_app.command("list")
@@ -46,3 +57,134 @@ def disable_state(
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=2) from exc
     typer.echo(f"Integração {state.upper()} desativada.")
+
+
+@client_app.command("create")
+def create() -> None:
+    """Gera um token de autenticação para um novo cliente."""
+
+    try:
+        init_db()
+        client, auth_token = create_client()
+    except Exception as exc:
+        typer.echo(f"Falha ao registrar cliente: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Cliente registrado: {client.client_id}")
+    typer.echo(f"Token de autenticação (guarde agora): {auth_token}")
+
+
+@client_app.command("webhook")
+def webhook(
+    client_id: Annotated[
+        int,
+        typer.Option("--client-id", help="ID inteiro do cliente."),
+    ],
+    url: Annotated[
+        str,
+        typer.Option("--url", help="URL HTTPS que receberá os eventos."),
+    ],
+    webhook_token: Annotated[
+        str,
+        typer.Option(
+            "--webhook-token", help="Token enviado para autenticar o webhook."
+        ),
+    ],
+) -> None:
+    """Define ou atualiza o webhook de um cliente."""
+
+    try:
+        init_db()
+        client = save_webhook(
+            client_id=client_id,
+            webhook_url=url,
+            webhook_token=webhook_token,
+        )
+    except Exception as exc:
+        typer.echo(f"Falha ao configurar webhook: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Webhook configurado para o cliente: {client.client_id}")
+
+
+@client_app.command("list")
+def list_clients_command() -> None:
+    """Lista clientes sem exibir tokens ou hashes."""
+
+    init_db()
+    for client in list_clients():
+        webhook_status = "configured" if client.webhook_url else "not_configured"
+        status = "enabled" if client.enabled else "disabled"
+        typer.echo(f"{client.client_id}: {status}, webhook={webhook_status}")
+
+
+@client_app.command("show")
+def show_client(
+    client_id: Annotated[int, typer.Argument(help="ID inteiro do cliente.")],
+) -> None:
+    """Exibe os dados públicos de um cliente."""
+
+    init_db()
+    client = get_client_by_id(client_id)
+    if client is None:
+        typer.echo(f"Cliente não encontrado: {client_id}", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"id: {client.client_id}")
+    typer.echo(f"enabled: {client.enabled}")
+    typer.echo(f"webhook_url: {client.webhook_url or '-'}")
+    typer.echo(f"webhook_configured: {bool(client.webhook_token)}")
+
+
+@client_app.command("update")
+def update_client_command(
+    client_id: Annotated[int, typer.Argument(help="ID inteiro do cliente.")],
+    enabled: Annotated[
+        bool | None,
+        typer.Option("--enabled/--disabled", help="Ativa ou desativa o cliente."),
+    ] = None,
+    webhook_url: Annotated[
+        str | None,
+        typer.Option("--webhook-url", help="Nova URL do webhook."),
+    ] = None,
+    webhook_token: Annotated[
+        str | None,
+        typer.Option("--webhook-token", help="Novo token do webhook."),
+    ] = None,
+) -> None:
+    """Atualiza status ou webhook de um cliente."""
+
+    if enabled is None and webhook_url is None and webhook_token is None:
+        typer.echo("Informe ao menos uma opção de atualização.", err=True)
+        raise typer.Exit(code=2)
+    try:
+        init_db()
+        client = update_client(
+            client_id,
+            enabled=enabled,
+            webhook_url=webhook_url,
+            webhook_token=webhook_token,
+        )
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+    if client is None:
+        typer.echo(f"Cliente não encontrado: {client_id}", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Cliente atualizado: {client.client_id}")
+
+
+@client_app.command("delete")
+def delete_client_command(
+    client_id: Annotated[int, typer.Argument(help="ID inteiro do cliente.")],
+    confirm: Annotated[
+        bool,
+        typer.Option("--yes", help="Confirma a exclusão sem perguntar."),
+    ] = False,
+) -> None:
+    """Remove um cliente e impede novos acessos com seu token."""
+
+    if not confirm:
+        typer.confirm(f"Excluir o cliente {client_id}?", abort=True)
+    init_db()
+    if not delete_client(client_id):
+        typer.echo(f"Cliente não encontrado: {client_id}", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Cliente removido: {client_id}")

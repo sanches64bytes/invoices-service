@@ -85,3 +85,35 @@ As flags ficam no `.env` e podem ser alteradas pelo CLI:
 Os estados disponíveis são `AC`, `AL`, `AM`, `AP`, `RJ` e `SP`. A alteração é
 persistida no arquivo definido por `ENV_FILE` ou no `.env` padrão. Reinicie a
 API e os workers depois de alterar uma flag.
+
+## Clientes e webhook
+
+Registre o token que será usado no header `Authorization`:
+
+```bash
+.venv/bin/python main.py config client create
+```
+
+Configure o webhook do mesmo cliente com um segundo token:
+
+```bash
+.venv/bin/python main.py config client webhook \
+  --client-id 1 \
+  --url "https://cliente.example/webhooks/invoices" \
+  --webhook-token "TOKEN_DO_WEBHOOK"
+```
+
+O token de autenticação nunca é enviado ao webhook. O serviço usa o token
+separado no header `X-Invoice-Service-Webhook-Token`.
+
+Comandos adicionais de gerenciamento:
+
+```bash
+.venv/bin/python main.py config client list
+.venv/bin/python main.py config client show 1
+.venv/bin/python main.py config client update 1 --disabled
+.venv/bin/python main.py config client delete 1 --yes
+```
+
+O token de autenticação bruto é exibido somente no comando `create`; ele não
+é recuperável depois, pois o banco armazena apenas o hash.

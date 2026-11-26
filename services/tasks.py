@@ -10,6 +10,7 @@ from persistence.consultations import (
 )
 
 from .nfce import NFCeQuery, consult_nfce, serialize_invoice, state_from_access_key
+from .webhooks import dispatch_webhook
 
 
 def _now() -> str:
@@ -22,11 +23,15 @@ def consult_nfce_task(
     access_key: str,
     qr_code: str | None = None,
     submitted_at: str | None = None,
+    client_id: int | None = None,
 ) -> dict[str, object]:
     """Execute an NFC-e consultation in a Celery worker."""
 
     request_headers = task.request.headers or {}
     submitted_at = submitted_at or request_headers.get("submitted_at")
+    client_id = client_id or request_headers.get("client_id")
+    if client_id is not None:
+        client_id = int(client_id)
     metadata: dict[str, object] = {
         "state": state_from_access_key(access_key),
         "response_type": "detailed",
@@ -40,6 +45,7 @@ def consult_nfce_task(
     try:
         create_consultation(
             task_id=task_id,
+            client_id=client_id,
             access_key=access_key,
             qr_code=qr_code,
             state=str(metadata["state"]),
@@ -78,8 +84,40 @@ def consult_nfce_task(
             fail_consultation(task_id, metadata, exc)
         except Exception:
             safe_update(task_id, metadata)
+        dispatch_webhook(
+            client_id,
+            {
+                "schema_version": "1.0",
+                "event": "consultation.failed",
+                "task_id": task_id,
+                "status": "failed",
+                "state": metadata["state"],
+                "response_type": metadata["response_type"],
+                "attempts": metadata["attempts"],
+                "submitted_at": metadata["submitted_at"],
+                "started_at": metadata["started_at"],
+                "finished_at": metadata["finished_at"],
+                "error": {"type": type(exc).__name__, "message": str(exc)},
+            },
+        )
         raise
     metadata["finished_at"] = _now()
     data = serialize_invoice(invoice)
     complete_consultation(task_id, metadata, data)
+    dispatch_webhook(
+        client_id,
+        {
+            "schema_version": "1.0",
+            "event": "consultation.completed",
+            "task_id": task_id,
+            "status": "completed",
+            "state": metadata["state"],
+            "response_type": metadata["response_type"],
+            "attempts": metadata["attempts"],
+            "submitted_at": metadata["submitted_at"],
+            "started_at": metadata["started_at"],
+            "finished_at": metadata["finished_at"],
+            "result": data,
+        },
+    )
     return {"metadata": metadata, "data": data}

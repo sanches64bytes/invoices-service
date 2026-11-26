@@ -25,8 +25,8 @@ curl http://localhost:8000/v1/nfces/capabilities
 
 O AP permanece implementado, mas fica desativado por padrão enquanto a
 integração é estabilizada. Para reativá-lo, use `NFCE__AP_ENABLED=true`; com
-`false`, ele não aparece nas capacidades e chaves com prefixo `16` são
-rejeitadas antes da fila.
+`false`, ele aparece nas capacidades com `enabled: false` e chaves com
+prefixo `16` são rejeitadas antes da fila.
 
 ## Contrato do repositório
 

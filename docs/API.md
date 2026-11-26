@@ -1,7 +1,7 @@
 # API v1
 
 Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
-serviço é `v0.1.11`.
+serviço é `v0.1.12`.
 
 ## Execução
 
@@ -78,7 +78,7 @@ Exemplo:
     {
       "module": "nfce",
       "document": "NFC-e",
-      "states": ["BA", "AL", "AM", "RJ", "SP"],
+      "states": ["BA", "CE", "AL", "AM", "RJ", "SP"],
       "state_support": [
         {
           "state": "RJ",

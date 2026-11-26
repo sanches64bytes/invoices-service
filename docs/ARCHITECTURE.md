@@ -17,6 +17,7 @@ main.py
 ├── repositories/         integrações externas por UF
 │   └── nfces/
 │       ├── ba/
+│       ├── ce/
 │       ├── am/
 │       ├── rj/
 │       └── sp/
@@ -64,6 +65,7 @@ Cada UF implementa o mesmo contrato `NFCeRepository.collect`. A fábrica
 | Prefixo | UF | Repositório |
 | --- | --- | --- |
 | `29` | BA | `repositories/nfces/ba` |
+| `23` | CE | `repositories/nfces/ce` |
 | `12` | AC | `repositories/nfces/ac` |
 | `27` | AL | `repositories/nfces/al` |
 | `16` | AP | `repositories/nfces/ap` |
@@ -127,6 +129,8 @@ As alterações do schema são controladas por Alembic em `migrations/`. A camad
   específico do estado;
 - na BA, o QR Code consulta diretamente o portal legado sem captcha; sem QR
   Code, a chave usa o formulário WebForms com anti-robô e as abas detalhadas;
+- no CE, o QR Code valida a chave pelo endpoint `qrcodev2`; a resposta final
+  detalhada usa a consulta completa JSF com captcha e `ViewState`;
 - proxies são configurados por consulta e não são lidos implicitamente do
   ambiente pelo cliente HTTP;
 - chaves, QR Codes, captchas e corpos HTML não são registrados nos logs.

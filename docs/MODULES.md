@@ -10,6 +10,7 @@ Nota Fiscal de Consumidor Eletrônica.
 | UF | Prefixo da chave | Entrada | Resposta | Estratégia |
 | --- | --- | --- | --- | --- |
 | BA | `29` | chave e QR Code | detalhada | Portal WebForms legado; QR Code evita captcha; chave usa anti-robô |
+| CE | `23` | chave e QR Code | detalhada | Portal JSF; QR valida a chave; consulta completa usa captcha |
 | AC | `12` | chave | detalhada | Portal legado JSF, com captcha de imagem |
 | AL | `27` | chave e QR Code | detalhada | Consulta HTML direta; QR Code consulta o mesmo documento detalhado |
 | AM | `13` | chave e QR Code | detalhada | QR valida a chave; consulta detalhada usa chave e captcha |
@@ -128,3 +129,15 @@ detalhada comum (`ParsedNFe`).
 
 O prefixo `29` identifica a Bahia e a integração pode ser habilitada ou
 desabilitada globalmente pelo registro `nfce.ba.enabled` na tabela `settings`.
+
+### Ceará
+
+O módulo do Ceará usa o portal JSF `nfce.sefaz.ce.gov.br`. O QR Code é
+validado primeiro pelo endpoint JSON `nfce/api/notasFiscal/qrcodev2`, mas o
+resultado final é obtido pela consulta completa da chave. Sem QR Code, o
+cliente acessa diretamente o formulário JSF, preserva cookies, `JSESSIONID` e
+`javax.faces.ViewState`, resolve o captcha BotDetect e envia o botão
+`Consulta Completa`.
+
+O prefixo `23` identifica o Ceará e a integração é controlada pelo registro
+`nfce.ce.enabled` na tabela `settings`.

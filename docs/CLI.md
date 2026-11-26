@@ -20,6 +20,14 @@ O CLI é construído com Typer e iniciado pelo `main.py`.
 O resultado é impresso como JSON formatado. O processo termina com código `0`
 em caso de sucesso e `1` quando a validação ou consulta falha.
 
+Durante a consulta, o CLI mostra o estado, o início, cada tentativa e a
+conclusão no `stderr`. O JSON continua sendo emitido exclusivamente no
+`stdout`, permitindo redirecioná-lo sem misturar mensagens de progresso:
+
+```bash
+.venv/bin/python main.py nfce consult 3526... > invoice.json
+```
+
 ## Consulta por QR Code
 
 Aceita payload bruto ou URL pública:

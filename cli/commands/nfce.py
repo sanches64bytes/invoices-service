@@ -58,8 +58,33 @@ def consult(
             fallback=fallback,
             proxies=proxies,
         )
-        invoice = consult_nfce(query)
+        state = query.access_key[:2]
+        state_names = {
+            "12": "AC",
+            "13": "AM",
+            "16": "AP",
+            "27": "AL",
+            "29": "BA",
+            "33": "RJ",
+            "35": "SP",
+        }
+        state_name = state_names.get(state, state)
+        typer.echo(
+            f"Consulta iniciada para a NFC-e de {state_name}. "
+            "O portal externo pode levar alguns segundos...",
+            err=True,
+        )
+
+        def on_attempt(attempt: int) -> None:
+            typer.echo(
+                f"Tentativa {attempt}: consultando a SEFAZ-{state_name}...",
+                err=True,
+            )
+
+        invoice = consult_nfce(query, on_attempt=on_attempt)
+        typer.echo("Consulta concluída; preparando a resposta.", err=True)
     except Exception as exc:
+        typer.echo("Consulta interrompida.", err=True)
         typer.echo(f"{type(exc).__name__}: {exc}", err=True)
         raise typer.Exit(code=1) from exc
 

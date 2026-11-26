@@ -71,3 +71,17 @@ pipes e ferramentas de automação:
 Falhas são emitidas no stderr no formato `TipoDaExcecao: mensagem`. O CLI não
 inicia Redis, API ou Celery automaticamente; ele executa a consulta de forma
 síncrona.
+
+## Flags das integrações estaduais
+
+As flags ficam no `.env` e podem ser alteradas pelo CLI:
+
+```bash
+.venv/bin/python main.py config state list
+.venv/bin/python main.py config state enable SP
+.venv/bin/python main.py config state disable AP
+```
+
+Os estados disponíveis são `AC`, `AL`, `AM`, `AP`, `RJ` e `SP`. A alteração é
+persistida no arquivo definido por `ENV_FILE` ou no `.env` padrão. Reinicie a
+API e os workers depois de alterar uma flag.

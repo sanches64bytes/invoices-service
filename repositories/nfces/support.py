@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from config.settings import settings
+from config.settings import state_enabled
 
 STATE_BY_CODE = {
     "12": "AC",
@@ -28,9 +28,9 @@ def state_for_access_key(access_key: str) -> str:
         raise UnsupportedNFCeStateError(
             f"A UF {state_code} não é suportada para NFC-e."
         )
-    if state == "AP" and not settings.nfce.ap_enabled:
+    if not state_enabled(state):
         raise UnsupportedNFCeStateError(
-            "A consulta de NFC-e do Amapá está temporariamente desativada."
+            f"A consulta de NFC-e de {state} está temporariamente desativada."
         )
     return state
 
@@ -38,8 +38,4 @@ def state_for_access_key(access_key: str) -> str:
 def available_states() -> tuple[str, ...]:
     """Return enabled UFs in stable code order."""
 
-    return tuple(
-        state
-        for state in STATE_BY_CODE.values()
-        if not (state == "AP" and not settings.nfce.ap_enabled)
-    )
+    return tuple(state for state in STATE_BY_CODE.values() if state_enabled(state))

@@ -72,7 +72,12 @@ Variáveis suportadas:
 | `TIMEZONE` | `America/Sao_Paulo` | Fuso da configuração do Celery |
 | `ENV_FILE` | `.env` | Arquivo alternativo de configuração |
 | `DATABASE_URL` | `sqlite:///./data/invoice-service.db` | URL do banco SQLAlchemy |
+| `NFCE__AC_ENABLED` | `true` | Habilita ou desabilita consultas do Acre |
+| `NFCE__AL_ENABLED` | `true` | Habilita ou desabilita consultas de Alagoas |
+| `NFCE__AM_ENABLED` | `true` | Habilita ou desabilita consultas do Amazonas |
 | `NFCE__AP_ENABLED` | `false` | Habilita ou desabilita consultas do Amapá |
+| `NFCE__RJ_ENABLED` | `true` | Habilita ou desabilita consultas do Rio de Janeiro |
+| `NFCE__SP_ENABLED` | `true` | Habilita ou desabilita consultas de São Paulo |
 
 Não versione `.env`. Use `.env.example` como referência.
 

@@ -36,6 +36,7 @@ STATE_INPUT_CAPABILITIES = {
     "AP": (True, False, False, "unsupported", "none", False, False, True),
     "BA": (True, True, True, "summary", "summary", False, True, False),
     "CE": (True, True, True, "summary", "summary", True, True, True),
+    "GO": (False, True, False, "detailed", "none", False, False, False),
     "RJ": (True, True, True, "summary", "summary", True, True, True),
     "SP": (True, True, True, "detailed", "none", False, False, False),
 }

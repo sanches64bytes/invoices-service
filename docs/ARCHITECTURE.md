@@ -19,6 +19,7 @@ main.py
 │       ├── ba/
 │       ├── ce/
 │       ├── am/
+│       ├── go/
 │       ├── rj/
 │       └── sp/
 ├── persistence/          SQLAlchemy, modelos e repositório de consultas
@@ -70,6 +71,7 @@ Cada UF implementa o mesmo contrato `NFCeRepository.collect`. A fábrica
 | `27` | AL | `repositories/nfces/al` |
 | `16` | AP | `repositories/nfces/ap` |
 | `13` | AM | `repositories/nfces/am` |
+| `52` | GO | `repositories/nfces/go` |
 | `33` | RJ | `repositories/nfces/rj` |
 | `35` | SP | `repositories/nfces/sp` |
 
@@ -131,6 +133,8 @@ As alterações do schema são controladas por Alembic em `migrations/`. A camad
   Code, a chave usa o formulário WebForms com anti-robô e as abas detalhadas;
 - no CE, o QR Code valida a chave pelo endpoint `qrcodev2`; a resposta final
   detalhada usa a consulta completa JSF com captcha e `ViewState`;
+- em GO, somente o QR Code é aceito; ele abre o DANFE e o render detalhado,
+  enquanto a consulta manual pela chave usa Turnstile e não é automatizada;
 - proxies são configurados por consulta e não são lidos implicitamente do
   ambiente pelo cliente HTTP;
 - chaves, QR Codes, captchas e corpos HTML não são registrados nos logs.

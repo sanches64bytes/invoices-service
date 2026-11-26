@@ -5,6 +5,15 @@
 O módulo atual é `nfce`. Ele fornece consulta, extração e normalização de
 Nota Fiscal de Consumidor Eletrônica.
 
+### Goiás
+
+O portal de Goiás (`nfeweb.sefaz.go.gov.br`) permite obter o conteúdo
+detalhado diretamente pelo QR Code. A consulta manual pela chave em
+`consulta-completa` é protegida por Cloudflare Turnstile e não é usada pelo
+módulo. Portanto, Goiás aceita somente QR Code. O QR Code abre o DANFE e o
+render detalhado do portal, retornando uma resposta detalhada sem fallback
+resumido.
+
 ### Estados suportados
 
 | UF | Prefixo da chave | Entrada | Resposta | Estratégia |
@@ -17,6 +26,7 @@ Nota Fiscal de Consumidor Eletrônica.
 | AP | `16` | chave | detalhada | Portal SATE, com captcha de imagem e certificado TLS incompleto |
 | RJ | `33` | chave e QR Code | detalhada | QR valida a chave; consulta detalhada usa fluxo normal pela chave |
 | SP | `35` | chave e QR Code | detalhada | QR tem prioridade; sem QR usa chave e captcha |
+| GO | `52` | somente QR Code | detalhada | QR abre o DANFE e o render detalhado; chave manual usa Turnstile |
 
 As capacidades publicadas pela API são a fonte operacional para verificar
 suporte disponível:
@@ -141,3 +151,14 @@ cliente acessa diretamente o formulário JSF, preserva cookies, `JSESSIONID` e
 
 O prefixo `23` identifica o Ceará e a integração é controlada pelo registro
 `nfce.ce.enabled` na tabela `settings`.
+
+### Goiás
+
+O módulo de Goiás usa `nfeweb.sefaz.go.gov.br`. O QR Code é enviado ao
+endpoint `danfeNFCe`, que retorna a página com o iframe da nota; em seguida,
+`render/NFCe` fornece o HTML detalhado embutido em JavaScript. O parser extrai
+esse HTML e reutiliza o contrato normalizado `ParsedNFe`.
+
+O prefixo `52` identifica Goiás e a integração é controlada pelo registro
+`nfce.go.enabled`. A consulta somente pela chave não é aceita porque o portal
+manual exige Cloudflare Turnstile.

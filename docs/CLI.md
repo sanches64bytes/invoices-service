@@ -90,7 +90,7 @@ As configurações ficam na tabela `settings` e podem ser alteradas pelo CLI:
 .venv/bin/python main.py config state disable AP
 ```
 
-Os estados disponíveis são `BA`, `CE`, `AC`, `AL`, `AM`, `AP`, `RJ` e `SP`. A
+Os estados disponíveis são `BA`, `CE`, `AC`, `AL`, `AM`, `AP`, `GO`, `RJ` e `SP`. A
 alteração é persistida no banco de dados.
 
 ## Clientes e webhook

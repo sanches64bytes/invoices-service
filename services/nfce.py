@@ -73,7 +73,13 @@ def normalize_qr_code(value: str) -> str:
 
     payload = extract_qr_code(value)
     fields = payload.split("|")
-    minimum_fields = 2 if fields and fields[0].startswith("29") else 5
+    minimum_fields = (
+        2
+        if fields and fields[0].startswith("29")
+        else 3
+        if fields and fields[0].startswith("52")
+        else 5
+    )
     if len(fields) < minimum_fields or not re.fullmatch(r"\d{44}", fields[0]):
         raise ValueError(
             "O QR Code da NFC-e deve conter uma chave de 44 dígitos "

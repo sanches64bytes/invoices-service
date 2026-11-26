@@ -5,6 +5,7 @@ from persistence.settings import get_state_enabled
 STATE_BY_CODE = {
     "29": "BA",
     "23": "CE",
+    "52": "GO",
     "12": "AC",
     "13": "AM",
     "16": "AP",

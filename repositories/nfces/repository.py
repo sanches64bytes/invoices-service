@@ -9,6 +9,7 @@ from .am import collect as collect_am
 from .ap import collect as collect_ap
 from .ba import collect as collect_ba
 from .ce import collect as collect_ce
+from .go import collect as collect_go
 from .proxy import ProxyConfig
 from .rj import collect as collect_rj
 from .sp import ParsedNFe, collect
@@ -41,6 +42,8 @@ class NFCeRepositoryFactory:
             return _BARepository(proxies)
         if state_code == "23":
             return _CERepository(proxies)
+        if state_code == "52":
+            return _GORepository(proxies)
         if state_code == "16":
             return _APRepository(proxies)
         if state_code == "12":
@@ -111,6 +114,27 @@ class _CERepository:
         on_attempt: Callable[[int], None] | None = None,
     ) -> ParsedNFe:
         return collect_ce(
+            access_key,
+            qr_code,
+            fallback=fallback,
+            proxies=proxies or self._proxies,
+            on_attempt=on_attempt,
+        )
+
+
+class _GORepository:
+    def __init__(self, proxies: tuple[ProxyConfig, ...] = ()) -> None:
+        self._proxies = proxies
+
+    def collect(
+        self,
+        access_key: str,
+        qr_code: str | None = None,
+        fallback: bool = False,
+        proxies: tuple[ProxyConfig, ...] = (),
+        on_attempt: Callable[[int], None] | None = None,
+    ) -> ParsedNFe:
+        return collect_go(
             access_key,
             qr_code,
             fallback=fallback,

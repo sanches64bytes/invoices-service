@@ -36,5 +36,4 @@ def init_db() -> None:
     """Apply all pending Alembic migrations."""
 
     alembic_config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
-    alembic_config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
     command.upgrade(alembic_config, "head")

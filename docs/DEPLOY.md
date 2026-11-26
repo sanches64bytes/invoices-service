@@ -83,6 +83,9 @@ da API ou do worker. Para PostgreSQL, configure:
 DATABASE_URL=postgresql+psycopg://usuario:senha@localhost:5432/invoice_service
 ```
 
+O Alembic carrega `sqlalchemy.url` diretamente de `DATABASE_URL`, que é lido
+do `.env`; não é necessário editar a URL no `alembic.ini`.
+
 Os registros persistem o controle da consulta, status, tentativas, timestamps,
 resultado e erro. Proteja o banco e suas credenciais.
 

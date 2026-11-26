@@ -67,6 +67,20 @@ def create_client() -> tuple[ClientRecord, str]:
         return client, auth_token
 
 
+def rotate_auth_token(client_id: int) -> tuple[ClientRecord, str] | None:
+    """Generate and persist a new authentication token for a client."""
+
+    auth_token = secrets.token_urlsafe(32)
+    digest = token_hash(auth_token)
+    with SessionLocal.begin() as session:
+        client = session.get(ClientRecord, client_id)
+        if client is None:
+            return None
+        client.auth_token_hash = digest
+        session.flush()
+        return client, auth_token
+
+
 def list_clients() -> list[ClientRecord]:
     with SessionLocal() as session:
         query = select(ClientRecord).order_by(ClientRecord.client_id)

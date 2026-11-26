@@ -10,6 +10,7 @@ from persistence.clients import (
     delete_client,
     get_client_by_id,
     list_clients,
+    rotate_auth_token,
     save_webhook,
     update_client,
 )
@@ -110,6 +111,26 @@ def webhook(
         typer.echo(f"Falha ao configurar webhook: {exc}", err=True)
         raise typer.Exit(code=1) from exc
     typer.echo(f"Webhook configurado para o cliente: {client.client_id}")
+
+
+@client_app.command("rotate-token")
+def rotate_token(
+    client_id: Annotated[int, typer.Argument(help="ID inteiro do cliente.")],
+) -> None:
+    """Gera um novo token e invalida o token anterior."""
+
+    try:
+        init_db()
+        result = rotate_auth_token(client_id)
+    except Exception as exc:
+        typer.echo(f"Falha ao atualizar token: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    if result is None:
+        typer.echo(f"Cliente não encontrado: {client_id}", err=True)
+        raise typer.Exit(code=1)
+    client, auth_token = result
+    typer.echo(f"Token atualizado para o cliente: {client.client_id}")
+    typer.echo(f"Novo token de autenticação (guarde agora): {auth_token}")
 
 
 @client_app.command("list")

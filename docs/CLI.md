@@ -72,9 +72,9 @@ Falhas são emitidas no stderr no formato `TipoDaExcecao: mensagem`. O CLI não
 inicia Redis, API ou Celery automaticamente; ele executa a consulta de forma
 síncrona.
 
-## Flags das integrações estaduais
+## Integrações estaduais
 
-As flags ficam no `.env` e podem ser alteradas pelo CLI:
+As configurações ficam na tabela `settings` e podem ser alteradas pelo CLI:
 
 ```bash
 .venv/bin/python main.py config state list
@@ -82,9 +82,8 @@ As flags ficam no `.env` e podem ser alteradas pelo CLI:
 .venv/bin/python main.py config state disable AP
 ```
 
-Os estados disponíveis são `AC`, `AL`, `AM`, `AP`, `RJ` e `SP`. A alteração é
-persistida no arquivo definido por `ENV_FILE` ou no `.env` padrão. Reinicie a
-API e os workers depois de alterar uma flag.
+Os estados disponíveis são `BA`, `AC`, `AL`, `AM`, `AP`, `RJ` e `SP`. A
+alteração é persistida no banco de dados.
 
 ## Clientes e webhook
 
@@ -112,8 +111,10 @@ Comandos adicionais de gerenciamento:
 .venv/bin/python main.py config client list
 .venv/bin/python main.py config client show 1
 .venv/bin/python main.py config client update 1 --disabled
+.venv/bin/python main.py config client rotate-token 1
 .venv/bin/python main.py config client delete 1 --yes
 ```
 
-O token de autenticação bruto é exibido somente no comando `create`; ele não
-é recuperável depois, pois o banco armazena apenas o hash.
+`rotate-token` invalida imediatamente o token anterior, gera um novo token
+aleatório e exibe o valor bruto somente nessa execução. O token não é
+recuperável depois, pois o banco armazena apenas o hash.

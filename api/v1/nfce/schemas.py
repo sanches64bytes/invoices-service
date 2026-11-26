@@ -31,16 +31,23 @@ class StateSupport(BaseModel):
     access_key_and_qr_code: bool = Field(
         description="Whether a request containing both inputs works."
     )
-    qr_code_status: Literal[
-        "unsupported", "validation_only", "detailed_consultation"
-    ] = Field(
+    qr_code_status: Literal["unsupported", "summary", "detailed"] = Field(
         description=(
-            "How the QR Code is used: unsupported, only key validation, or "
-            "detailed consultation."
+            "Information returned directly by the QR Code: unsupported, "
+            "summary, or detailed."
         )
     )
     fallback_response_type: Literal["none", "summary"] = Field(
         description="Response type available if detailed extraction fails."
+    )
+    qr_code_validation_only: bool = Field(
+        description="Whether the QR Code is used only to validate the invoice key."
+    )
+    qr_code_fallback: bool = Field(
+        description="Whether the QR Code result can be used as a fallback response."
+    )
+    detailed_access_key_only: bool = Field(
+        description="Whether detailed extraction requires the access key flow."
     )
 
 

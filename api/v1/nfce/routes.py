@@ -28,14 +28,16 @@ from .schemas import (
 router = APIRouter(prefix="/nfces", tags=["NFC-e"])
 
 STATE_INPUT_CAPABILITIES = {
-    "AC": (True, False, False, "unsupported", "none"),
-    "AL": (True, True, True, "detailed_consultation", "none"),
-    "AM": (True, True, True, "validation_only", "summary"),
-    "AP": (True, False, False, "unsupported", "none"),
-    "BA": (True, True, True, "detailed_consultation", "summary"),
-    "CE": (True, True, True, "validation_only", "summary"),
-    "RJ": (True, True, True, "validation_only", "summary"),
-    "SP": (True, True, True, "detailed_consultation", "none"),
+    # key-only, qr-only, both, qr response, fallback, qr validation-only,
+    # qr fallback, detailed access key only
+    "AC": (True, False, False, "unsupported", "none", False, False, True),
+    "AL": (True, True, True, "detailed", "none", False, False, False),
+    "AM": (True, True, True, "summary", "summary", True, True, True),
+    "AP": (True, False, False, "unsupported", "none", False, False, True),
+    "BA": (True, True, True, "summary", "summary", False, True, False),
+    "CE": (True, True, True, "summary", "summary", True, True, True),
+    "RJ": (True, True, True, "summary", "summary", True, True, True),
+    "SP": (True, True, True, "detailed", "none", False, False, False),
 }
 
 
@@ -68,6 +70,9 @@ def capabilities() -> CapabilitiesResponse:
                         access_key_and_qr_code=STATE_INPUT_CAPABILITIES[state][2],
                         qr_code_status=STATE_INPUT_CAPABILITIES[state][3],
                         fallback_response_type=STATE_INPUT_CAPABILITIES[state][4],
+                        qr_code_validation_only=STATE_INPUT_CAPABILITIES[state][5],
+                        qr_code_fallback=STATE_INPUT_CAPABILITIES[state][6],
+                        detailed_access_key_only=STATE_INPUT_CAPABILITIES[state][7],
                     )
                     for state in sorted(supported_states())
                 ],

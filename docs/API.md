@@ -1,7 +1,7 @@
 # API v1
 
 Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
-serviço é `v0.1.17`.
+serviço é `v0.1.19`.
 
 ## Execução
 
@@ -89,8 +89,11 @@ Exemplo:
           "access_key_only": true,
           "qr_code_only": true,
           "access_key_and_qr_code": true,
-          "qr_code_status": "validation_only",
-          "fallback_response_type": "summary"
+          "qr_code_status": "summary",
+          "fallback_response_type": "summary",
+          "qr_code_validation_only": true,
+          "qr_code_fallback": true,
+          "detailed_access_key_only": true
         }
       ],
       "access_key": true,

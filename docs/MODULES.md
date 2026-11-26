@@ -30,6 +30,7 @@ resumido.
 | MS | `50` | somente QR Code | resumida | QR retorna a DANFE resumida; chave manual usa reCAPTCHA |
 | PA | `15` | somente QR Code | resumida | QR retorna a DANFE resumida; chave manual usa Turnstile |
 | PE | `26` | somente QR Code | detalhada | QR retorna XML nfeProc completo; chave manual usa reCAPTCHA |
+| PR | `41` | chave e QR Code | resumida | QR retorna DANFE resumida; chave usa CAPTCHA de imagem |
 
 As capacidades publicadas pela API são a fonte operacional para verificar
 suporte disponível:
@@ -196,3 +197,14 @@ produtos, tributos, pagamentos e informações específicas de combustíveis.
 O prefixo `26` identifica Pernambuco e a integração é controlada pelo registro
 `nfce.pe.enabled`. A consulta manual pela chave usa Google reCAPTCHA e não é
 automatizada.
+
+### Paraná
+
+O módulo do Paraná usa o QR Code em `www.fazenda.pr.gov.br/nfce/qrcode`, que
+retorna a DANFE NFC-e resumida. A consulta pela chave usa o formulário
+`sped.fazenda.pr.gov.br/NFCe/webservices/sped/nfce/completa` e CAPTCHA de
+imagem; o cliente mantém a sessão e tenta candidatos obtidos por OCR.
+
+O prefixo `41` identifica o Paraná e a integração é controlada pelo registro
+`nfce.pr.enabled`. Quando QR Code e chave são enviados, o QR Code é consultado
+primeiro.

@@ -40,6 +40,7 @@ STATE_INPUT_CAPABILITIES = {
     "MS": (False, True, False, "summary", "none", False, False, False),
     "PA": (False, True, False, "summary", "none", False, False, False),
     "PE": (False, True, False, "detailed", "none", False, False, False),
+    "PR": (True, True, True, "summary", "none", False, False, False),
     "RJ": (True, True, True, "summary", "summary", True, True, True),
     "SP": (True, True, True, "detailed", "none", False, False, False),
 }

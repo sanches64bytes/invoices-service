@@ -23,6 +23,7 @@ main.py
 │       ├── ms/
 │       ├── pa/
 │       ├── pe/
+│       ├── pr/
 │       ├── rj/
 │       └── sp/
 ├── persistence/          SQLAlchemy, modelos e repositório de consultas
@@ -78,6 +79,7 @@ Cada UF implementa o mesmo contrato `NFCeRepository.collect`. A fábrica
 | `50` | MS | `repositories/nfces/ms` |
 | `15` | PA | `repositories/nfces/pa` |
 | `26` | PE | `repositories/nfces/pe` |
+| `41` | PR | `repositories/nfces/pr` |
 | `33` | RJ | `repositories/nfces/rj` |
 | `35` | SP | `repositories/nfces/sp` |
 
@@ -147,6 +149,8 @@ As alterações do schema são controladas por Alembic em `migrations/`. A camad
   consulta manual pela chave usa Turnstile e não é automatizada;
 - em PE, somente o QR Code é aceito; ele retorna XML `nfeProc` detalhado,
   enquanto a consulta manual pela chave usa reCAPTCHA e não é automatizada;
+- em PR, o QR Code retorna a DANFE resumida e tem prioridade; a consulta pela
+  chave usa sessão, CAPTCHA de imagem e OCR;
 - proxies são configurados por consulta e não são lidos implicitamente do
   ambiente pelo cliente HTTP;
 - chaves, QR Codes, captchas e corpos HTML não são registrados nos logs.

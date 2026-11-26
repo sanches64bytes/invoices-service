@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlparse
 
 from repositories.nfces.proxy import ProxyConfig
 from repositories.nfces.repository import NFCeRepositoryFactory
+from repositories.nfces.result import SummaryFallbackError
 from repositories.nfces.sp import ParsedNFe
 from repositories.nfces.support import state_for_access_key
 
@@ -94,17 +95,23 @@ def normalize_access_key(value: str | None) -> str:
 def consult_nfce(
     query: NFCeQuery,
     on_attempt: Callable[[int], None] | None = None,
+    on_partial: Callable[[Exception], None] | None = None,
 ) -> ParsedNFe:
     """Consult and normalize an NFC-e through the state repository."""
 
     repository = NFCeRepositoryFactory.for_access_key(query.access_key, query.proxies)
-    return repository.collect(
-        query.access_key,
-        query.qr_code,
-        query.fallback,
-        query.proxies,
-        on_attempt,
-    )
+    try:
+        return repository.collect(
+            query.access_key,
+            query.qr_code,
+            query.fallback,
+            query.proxies,
+            on_attempt,
+        )
+    except SummaryFallbackError as exc:
+        if on_partial is not None:
+            on_partial(exc.detail_error)
+        return exc.invoice
 
 
 def serialize_invoice(invoice: ParsedNFe) -> dict[str, object]:

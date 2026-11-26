@@ -82,7 +82,18 @@ def consult(
                 err=True,
             )
 
-        invoice = consult_nfce(query, on_attempt=on_attempt)
+        def on_partial(detail_error: Exception) -> None:
+            typer.echo(
+                "O detalhamento falhou; usando a resposta resumida obtida pelo "
+                f"QR Code: {type(detail_error).__name__}: {detail_error}",
+                err=True,
+            )
+
+        invoice = consult_nfce(
+            query,
+            on_attempt=on_attempt,
+            on_partial=on_partial,
+        )
         typer.echo("Consulta concluída; preparando a resposta.", err=True)
     except Exception as exc:
         typer.echo("Consulta interrompida.", err=True)

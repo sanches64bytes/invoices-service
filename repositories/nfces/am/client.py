@@ -13,6 +13,7 @@ from bs4 import BeautifulSoup
 from PIL import Image, ImageOps
 
 from ..proxy import ProxyConfig
+from ..result import SummaryFallbackError
 from ..sp.headers import browser_headers
 from ..sp.parser import ParsedNFe
 from . import parser
@@ -82,7 +83,9 @@ def _extract_access_key(page: BeautifulSoup) -> str | None:
     return match.group(0) if match else None
 
 
-def _validate_qr(client: httpx.Client, access_key: str, qr_code: str) -> None:
+def _validate_qr(
+    client: httpx.Client, access_key: str, qr_code: str
+) -> ParsedNFe | None:
     page = _request(
         client,
         "GET",
@@ -96,6 +99,11 @@ def _validate_qr(client: httpx.Client, access_key: str, qr_code: str) -> None:
         raise AMInvalidAccessKeyError(
             "A chave de acesso não corresponde ao QR Code informado."
         )
+    try:
+        parsed = parser.parse_am_nfce_html(page)
+        return parsed if parsed.identification.access_key == access_key else None
+    except AttributeError, ValueError, TypeError:
+        return None
 
 
 def _captcha_candidates(
@@ -190,6 +198,7 @@ def collect(
 
     attempts = max(1, min(max_attempts, 5))
     last_error: RetryableAMError | None = None
+    qr_summary: ParsedNFe | None = None
 
     # QR Code is only a pre-validation. It must not consume one of the
     # attempts reserved for the detailed consultation/captcha flow.
@@ -204,7 +213,7 @@ def collect(
         if proxy:
             options["proxy"] = proxy.httpx_proxy()
         with httpx.Client(**options) as client:
-            _validate_qr(client, access_key, qr_code)
+            qr_summary = _validate_qr(client, access_key, qr_code)
 
     for attempt in range(1, attempts + 1):
         if on_attempt is not None:
@@ -230,6 +239,8 @@ def collect(
                 attempts,
                 exc.code,
             )
+    if qr_summary is not None and last_error is not None:
+        raise SummaryFallbackError(qr_summary, last_error) from last_error
     raise AMConsultationExhaustedError(
         "Todas as tentativas de consulta da NFC-e no Amazonas falharam."
     ) from last_error

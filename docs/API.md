@@ -1,7 +1,7 @@
 # API v1
 
 Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
-serviço é `v0.1.13`.
+serviço é `v0.1.17`.
 
 ## Execução
 
@@ -67,7 +67,7 @@ Schemas internos:
 
 - `ModuleSupport`: módulo, documento, UFs e formas de consulta;
 - `StateSupport`: UF, status, versão do documento, nível de resposta, formas
-  de entrada e uso do QR Code;
+  de entrada, uso do QR Code e tipo de fallback disponível;
 - `ConsultationError`: `type` e `message` de uma falha.
 
 Exemplo:
@@ -89,7 +89,8 @@ Exemplo:
           "access_key_only": true,
           "qr_code_only": true,
           "access_key_and_qr_code": true,
-          "qr_code_status": "validation_only"
+          "qr_code_status": "validation_only",
+          "fallback_response_type": "summary"
         }
       ],
       "access_key": true,
@@ -157,6 +158,9 @@ Resposta da rota de polling. O campo bruto `status` pode ser:
 
 Em `SUCCESS`, `result` contém o documento NFC-e normalizado no contrato
 `ParsedNFe`. Ele possui campos comuns e pode conter campos opcionais da UF.
+Quando `response_type` for `summary`, a consulta detalhada falhou depois que
+o QR Code retornou dados resumidos; nesse caso, `detail_error` informa a falha
+da etapa detalhada e `error` permanece ausente.
 
 ### Variações entre estados
 

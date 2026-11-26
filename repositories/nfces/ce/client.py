@@ -14,6 +14,7 @@ from bs4 import BeautifulSoup
 from PIL import Image, ImageOps
 
 from ..proxy import ProxyConfig
+from ..result import SummaryFallbackError
 from ..sp.headers import browser_headers
 from ..sp.parser import ParsedNFe
 from . import parser
@@ -136,7 +137,7 @@ def _captcha_candidates(client: httpx.Client, page: BeautifulSoup) -> list[str]:
     return sorted(candidates, key=candidates.get, reverse=True)
 
 
-def _query_qr(client: httpx.Client, access_key: str, qr_code: str) -> None:
+def _query_qr(client: httpx.Client, access_key: str, qr_code: str) -> ParsedNFe:
     fields = qr_code.split("|")
     if len(fields) < 8:
         raise CEQRCodeError("O QR Code da NFC-e do Ceará está incompleto.")
@@ -159,6 +160,7 @@ def _query_qr(client: httpx.Client, access_key: str, qr_code: str) -> None:
     xml = data.get("xml") if isinstance(data, dict) else None
     if not isinstance(xml, str) or access_key not in re.sub(r"\D", "", xml):
         raise CEQRCodeError("A chave não foi validada pelo QR Code da SEFAZ-CE.")
+    return parser.parse_ce_qr_summary(BeautifulSoup(xml, "html.parser"), access_key)
 
 
 def _query_detailed(
@@ -219,9 +221,15 @@ def collect(
             if proxy:
                 options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(**options) as client:
+                summary = None
                 if qr_code:
-                    _query_qr(client, access_key, qr_code)
-                detailed = _query_detailed(client, access_key, attempt - 1)
+                    summary = _query_qr(client, access_key, qr_code)
+                try:
+                    detailed = _query_detailed(client, access_key, attempt - 1)
+                except RetryableCEError as exc:
+                    if summary is not None:
+                        raise SummaryFallbackError(summary, exc) from exc
+                    raise
                 return parser.parse_ce_nfce_html(detailed)
         except RetryableCEError as exc:
             last_error = exc

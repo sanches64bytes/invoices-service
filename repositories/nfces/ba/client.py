@@ -13,6 +13,7 @@ from bs4 import BeautifulSoup
 from PIL import Image, ImageOps
 
 from ..proxy import ProxyConfig
+from ..result import SummaryFallbackError
 from ..sp.headers import browser_headers
 from ..sp.parser import ParsedNFe
 from . import parser
@@ -243,7 +244,14 @@ def collect(
                     if qr_code
                     else _query_by_key(client, access_key)
                 )
-                pages = _open_tabs(client, danfe)
+                try:
+                    pages = _open_tabs(client, danfe)
+                except RetryableBAError as exc:
+                    if qr_code:
+                        raise SummaryFallbackError(
+                            parser.parse_nfe_html(danfe), exc
+                        ) from exc
+                    raise
                 return parser.merge_pages(pages)
         except RetryableBAError as exc:
             last_error = exc

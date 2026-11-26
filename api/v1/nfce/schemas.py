@@ -39,6 +39,9 @@ class StateSupport(BaseModel):
             "detailed consultation."
         )
     )
+    fallback_response_type: Literal["none", "summary"] = Field(
+        description="Response type available if detailed extraction fails."
+    )
 
 
 class ModuleSupport(BaseModel):
@@ -172,11 +175,18 @@ class ConsultationStatusResponse(BaseModel):
     result: dict[str, object] | None = Field(
         default=None,
         description=(
-            "Normalized detailed NFC-e document. Shape follows the ParsedNFe "
-            "contract and may contain state-specific optional fields."
+            "Normalized NFC-e document. It may be detailed or summarized "
+            "according to response_type."
         ),
     )
     error: ConsultationError | None = Field(
         default=None,
         description="Failure details. Present only when response_status is failed.",
+    )
+    detail_error: ConsultationError | None = Field(
+        default=None,
+        description=(
+            "Detailed extraction error when a summarized QR Code response was "
+            "successfully returned."
+        ),
     )

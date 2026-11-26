@@ -40,6 +40,8 @@ def consult_nfce_task(
         "submitted_at": submitted_at or _now(),
         "started_at": _now(),
         "finished_at": None,
+        "error_type": None,
+        "error_message": None,
     }
     task_id = task.request.id
     try:
@@ -74,9 +76,16 @@ def consult_nfce_task(
         },
     )
     try:
+
+        def on_partial(detail_error: Exception) -> None:
+            metadata["response_type"] = "summary"
+            metadata["error_type"] = type(detail_error).__name__
+            metadata["error_message"] = str(detail_error)
+
         invoice = consult_nfce(
             NFCeQuery.from_values(access_key=access_key, qr_code=qr_code),
             on_attempt=on_attempt,
+            on_partial=on_partial,
         )
     except Exception as exc:
         metadata["finished_at"] = _now()
@@ -118,6 +127,14 @@ def consult_nfce_task(
             "started_at": metadata["started_at"],
             "finished_at": metadata["finished_at"],
             "result": data,
+            "detail_error": (
+                {
+                    "type": metadata["error_type"],
+                    "message": metadata["error_message"],
+                }
+                if metadata["error_type"]
+                else None
+            ),
         },
     )
     return {"metadata": metadata, "data": data}

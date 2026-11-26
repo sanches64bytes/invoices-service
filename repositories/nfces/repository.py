@@ -10,6 +10,7 @@ from .ap import collect as collect_ap
 from .proxy import ProxyConfig
 from .rj import collect as collect_rj
 from .sp import ParsedNFe, collect
+from .support import state_for_access_key
 
 
 class NFCeRepository(Protocol):
@@ -32,8 +33,7 @@ class NFCeRepositoryFactory:
         access_key: str,
         proxies: tuple[ProxyConfig, ...] = (),
     ) -> NFCeRepository:
-        if len(access_key) != 44 or not access_key.isdigit():
-            raise ValueError("A chave de acesso deve conter 44 dígitos.")
+        state_for_access_key(access_key)
         state_code = access_key[:2]
         if state_code == "16":
             return _APRepository(proxies)

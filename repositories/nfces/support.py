@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+from config.settings import settings
+
+STATE_BY_CODE = {
+    "12": "AC",
+    "13": "AM",
+    "16": "AP",
+    "27": "AL",
+    "33": "RJ",
+    "35": "SP",
+}
+
+
+class UnsupportedNFCeStateError(ValueError):
+    """Raised when a key belongs to an unavailable NFC-e state."""
+
+
+def state_for_access_key(access_key: str) -> str:
+    """Validate and return the enabled state encoded in an access key."""
+
+    if len(access_key) != 44 or not access_key.isdigit():
+        raise ValueError("A chave de acesso deve conter 44 dígitos.")
+
+    state_code = access_key[:2]
+    state = STATE_BY_CODE.get(state_code)
+    if state is None:
+        raise UnsupportedNFCeStateError(
+            f"A UF {state_code} não é suportada para NFC-e."
+        )
+    if state == "AP" and not settings.nfce.ap_enabled:
+        raise UnsupportedNFCeStateError(
+            "A consulta de NFC-e do Amapá está temporariamente desativada."
+        )
+    return state
+
+
+def available_states() -> tuple[str, ...]:
+    """Return enabled UFs in stable code order."""
+
+    return tuple(
+        state
+        for state in STATE_BY_CODE.values()
+        if not (state == "AP" and not settings.nfce.ap_enabled)
+    )

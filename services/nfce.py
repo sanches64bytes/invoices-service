@@ -9,24 +9,13 @@ from urllib.parse import parse_qs, urlparse
 from repositories.nfces.proxy import ProxyConfig
 from repositories.nfces.repository import NFCeRepositoryFactory
 from repositories.nfces.sp import ParsedNFe
-
-STATE_BY_ACCESS_KEY_PREFIX = {
-    "16": "AP",
-    "12": "AC",
-    "27": "AL",
-    "13": "AM",
-    "33": "RJ",
-    "35": "SP",
-}
+from repositories.nfces.support import state_for_access_key
 
 
 def state_from_access_key(access_key: str) -> str:
     """Return the Brazilian state encoded in the NFC-e access key."""
 
-    try:
-        return STATE_BY_ACCESS_KEY_PREFIX[access_key[:2]]
-    except KeyError as exc:
-        raise ValueError(f"UF não suportada: {access_key[:2]}") from exc
+    return state_for_access_key(access_key)
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +43,7 @@ class NFCeQuery:
                 raise ValueError(
                     "A chave de acesso não corresponde ao QR Code informado."
                 )
+        state_from_access_key(normalized_key)
         return cls(
             access_key=normalized_key,
             qr_code=normalized_qr_code,

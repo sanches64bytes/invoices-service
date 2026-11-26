@@ -71,8 +71,20 @@ Variáveis suportadas:
 | `DEBUG` | `true` | Configuração de debug da aplicação |
 | `TIMEZONE` | `America/Sao_Paulo` | Fuso da configuração do Celery |
 | `ENV_FILE` | `.env` | Arquivo alternativo de configuração |
+| `DATABASE_URL` | `sqlite:///./data/invoice-service.db` | URL do banco SQLAlchemy |
+| `NFCE__AP_ENABLED` | `false` | Habilita ou desabilita consultas do Amapá |
 
 Não versione `.env`. Use `.env.example` como referência.
+
+O banco padrão é SQLite e as tabelas são criadas automaticamente na inicialização
+da API ou do worker. Para PostgreSQL, configure:
+
+```dotenv
+DATABASE_URL=postgresql+psycopg://usuario:senha@localhost:5432/invoice_service
+```
+
+Os registros persistem o controle da consulta, status, tentativas, timestamps,
+resultado e erro. Proteja o banco e suas credenciais.
 
 O portal legado da SEFAZ-AP atualmente apresenta uma cadeia de certificado TLS
 incompleta para clientes HTTP. Por isso, o cliente AP possui uma exceção local

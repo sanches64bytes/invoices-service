@@ -1,6 +1,7 @@
 # API v1
 
-Documentação da API HTTP para consulta assíncrona de NFC-e.
+Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
+serviço é `v0.1.4`.
 
 ## Execução
 
@@ -42,6 +43,10 @@ Resposta de `GET /v1/nfces/capabilities`.
 - `modules[].state_support`: versão do documento e nível de resposta por UF;
 - `modules[].access_key` e `modules[].qr_code`: formas de entrada aceitas.
 
+As UFs listadas são filtradas pela configuração da instalação. Com
+`NFCE__AP_ENABLED=false`, por exemplo, `AP` não aparece e chaves com prefixo
+`16` são rejeitadas antes de serem enfileiradas.
+
 Schemas internos:
 
 - `ModuleSupport`: módulo, documento, UFs e formas de consulta;
@@ -82,6 +87,7 @@ ambos.
 
 Quando ambos são enviados, a chave deve corresponder à chave extraída do QR
 Code. Quando apenas o QR Code é enviado, a chave é extraída automaticamente.
+A chave também precisa pertencer a uma UF atualmente suportada e habilitada.
 
 Exemplos:
 

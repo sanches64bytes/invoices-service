@@ -19,6 +19,7 @@ main.py
 │       ├── am/
 │       ├── rj/
 │       └── sp/
+├── persistence/          SQLAlchemy, modelos e repositório de consultas
 └── config/               Settings e configuração da fila
 ```
 
@@ -101,8 +102,14 @@ Redis guarda resultado
 Cliente consulta GET /consultations/{task_id}
 ```
 
-O Redis é usado como broker e backend de resultados. O serviço não persiste
-as notas em banco de dados nesta versão.
+O Redis é usado como broker e backend de resultados. O SQLAlchemy persiste o
+controle das consultas e permite trocar SQLite por PostgreSQL usando apenas
+`DATABASE_URL`. O polling prioriza o registro persistido e usa o Celery como
+fallback para tarefas antigas ou registros ainda não migrados.
+
+`NFCE__AP_ENABLED=false` remove o Amapá das capacidades e rejeita chaves com
+prefixo `16` antes do enfileiramento. A flag desabilita o estado sem remover o
+módulo do código.
 
 ## Regras de integração
 

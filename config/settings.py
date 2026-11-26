@@ -11,8 +11,14 @@ class CelerySettings(BaseModel):
     result_backend: SecretStr = SecretStr("redis://localhost:6379/0")
 
 
+class NFCeSettings(BaseModel):
+    ap_enabled: bool = False
+
+
 class Settings(BaseSettings):
     celery: CelerySettings = CelerySettings()
+    nfce: NFCeSettings = NFCeSettings()
+    database_url: str = "sqlite:///./data/invoice-service.db"
     debug: bool = True
     timezone: str = "America/Sao_Paulo"
 

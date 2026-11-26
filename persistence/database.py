@@ -1,0 +1,38 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+from config.settings import settings
+
+
+class Base(DeclarativeBase):
+    """Base class for all SQLAlchemy models."""
+
+
+def _prepare_sqlite_path(url: str) -> None:
+    if url.startswith("sqlite:///") and not url.endswith(":memory:"):
+        database_path = Path(url.removeprefix("sqlite:///"))
+        database_path.parent.mkdir(parents=True, exist_ok=True)
+
+
+DATABASE_URL = settings.database_url
+_prepare_sqlite_path(DATABASE_URL)
+engine = create_engine(
+    DATABASE_URL,
+    connect_args=(
+        {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+    ),
+    pool_pre_ping=True,
+)
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False, class_=Session)
+
+
+def init_db() -> None:
+    """Create missing tables without modifying existing data."""
+
+    from . import models  # noqa: F401
+
+    Base.metadata.create_all(bind=engine)

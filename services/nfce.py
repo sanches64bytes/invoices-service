@@ -95,7 +95,24 @@ def normalize_access_key(value: str | None) -> str:
     match = re.search(r"(?<!\d)\d{44}(?!\d)", value)
     if not match:
         raise ValueError("A chave de acesso deve conter 44 dígitos.")
-    return match.group(0)
+    access_key = match.group(0)
+    if not is_valid_access_key(access_key):
+        raise ValueError("O dígito verificador da chave de acesso é inválido.")
+    return access_key
+
+
+def is_valid_access_key(access_key: str) -> bool:
+    """Validate the NFe/NFC-e modulo-11 check digit."""
+
+    if not re.fullmatch(r"\d{44}", access_key):
+        return False
+    total = sum(
+        int(digit) * (2 + index % 8)
+        for index, digit in enumerate(access_key[:43][::-1])
+    )
+    remainder = total % 11
+    expected = 0 if remainder in (0, 1) else 11 - remainder
+    return int(access_key[-1]) == expected
 
 
 def consult_nfce(

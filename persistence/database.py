@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -31,8 +33,8 @@ SessionLocal = sessionmaker(bind=engine, expire_on_commit=False, class_=Session)
 
 
 def init_db() -> None:
-    """Create missing tables without modifying existing data."""
+    """Apply all pending Alembic migrations."""
 
-    from . import models  # noqa: F401
-
-    Base.metadata.create_all(bind=engine)
+    alembic_config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    alembic_config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
+    command.upgrade(alembic_config, "head")

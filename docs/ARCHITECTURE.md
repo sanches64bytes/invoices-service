@@ -111,6 +111,10 @@ fallback para tarefas antigas ou registros ainda não migrados.
 prefixo `16` antes do enfileiramento. A flag desabilita o estado sem remover o
 módulo do código.
 
+As alterações do schema são controladas por Alembic em `migrations/`. A camada
+`persistence` aplica `upgrade head` na inicialização e não usa mais
+`Base.metadata.create_all()` como mecanismo de evolução do banco.
+
 ## Regras de integração
 
 - QR Code é validado antes da consulta detalhada quando o estado suporta esse

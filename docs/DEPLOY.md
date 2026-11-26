@@ -86,6 +86,23 @@ DATABASE_URL=postgresql+psycopg://usuario:senha@localhost:5432/invoice_service
 Os registros persistem o controle da consulta, status, tentativas, timestamps,
 resultado e erro. Proteja o banco e suas credenciais.
 
+## Migrations
+
+O schema é controlado pelo Alembic. Para aplicar migrations pendentes:
+
+```bash
+.venv/bin/alembic upgrade head
+```
+
+Para criar uma nova migration após alterar os modelos:
+
+```bash
+.venv/bin/alembic revision --autogenerate -m "descricao da alteracao"
+```
+
+Revise o arquivo gerado antes de aplicá-lo. A API executa `upgrade head` na
+inicialização e o worker garante o mesmo antes de processar uma tarefa.
+
 O portal legado da SEFAZ-AP atualmente apresenta uma cadeia de certificado TLS
 incompleta para clientes HTTP. Por isso, o cliente AP possui uma exceção local
 de verificação TLS (`verify=False`). Essa exceção não é aplicada aos demais

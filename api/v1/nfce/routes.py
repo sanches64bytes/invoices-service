@@ -7,14 +7,10 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from config.settings import state_enabled
-from persistence.consultations import (
-    create_consultation as persist_consultation,
-)
-from persistence.consultations import (
-    get_consultation,
-)
+from persistence.consultations import create_consultation as persist_consultation
+from persistence.consultations import get_consultation
 from persistence.models import ClientRecord
+from persistence.settings import get_state_enabled
 from repositories.nfces.support import supported_states
 from services.nfce import state_from_access_key
 from services.tasks import consult_nfce_task
@@ -55,7 +51,7 @@ def capabilities() -> CapabilitiesResponse:
                         state=state,
                         document_version="4.00",
                         response_type="detailed",
-                        enabled=state_enabled(state),
+                        enabled=get_state_enabled(state),
                     )
                     for state in sorted(supported_states())
                 ],

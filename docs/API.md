@@ -1,7 +1,7 @@
 # API v1
 
 Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
-serviço é `v0.1.7`.
+serviço é `v0.1.9`.
 
 ## Execução
 
@@ -59,9 +59,9 @@ Resposta de `GET /v1/nfces/capabilities`.
 - `modules[].state_support`: versão do documento e nível de resposta por UF;
 - `modules[].access_key` e `modules[].qr_code`: formas de entrada aceitas.
 
-As UFs listadas são filtradas pela configuração da instalação. Com
-`NFCE__AP_ENABLED=false`, por exemplo, `AP` aparece com `enabled: false` e
-chaves com prefixo `16` são rejeitadas antes de serem enfileiradas.
+As UFs listadas refletem a tabela persistida `settings`. Quando uma UF está
+desabilitada, ela aparece com `enabled: false` e suas chaves são rejeitadas
+antes de serem enfileiradas.
 
 Schemas internos:
 
@@ -78,7 +78,7 @@ Exemplo:
     {
       "module": "nfce",
       "document": "NFC-e",
-      "states": ["AL", "AM", "RJ", "SP"],
+      "states": ["BA", "AL", "AM", "RJ", "SP"],
       "state_support": [
         {
           "state": "RJ",

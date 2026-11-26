@@ -9,6 +9,7 @@ Nota Fiscal de Consumidor Eletrônica.
 
 | UF | Prefixo da chave | Entrada | Resposta | Estratégia |
 | --- | --- | --- | --- | --- |
+| BA | `29` | chave e QR Code | detalhada | Portal WebForms legado; QR Code evita captcha; chave usa anti-robô |
 | AC | `12` | chave | detalhada | Portal legado JSF, com captcha de imagem |
 | AL | `27` | chave e QR Code | detalhada | Consulta HTML direta; QR Code consulta o mesmo documento detalhado |
 | AM | `13` | chave e QR Code | detalhada | QR valida a chave; consulta detalhada usa chave e captcha |
@@ -24,9 +25,9 @@ curl http://localhost:8000/v1/nfces/capabilities
 ```
 
 O AP permanece implementado, mas fica desativado por padrão enquanto a
-integração é estabilizada. Para reativá-lo, use `NFCE__AP_ENABLED=true`; com
-`false`, ele aparece nas capacidades com `enabled: false` e chaves com
-prefixo `16` são rejeitadas antes da fila.
+integração é estabilizada. O status fica em `settings` no registro
+`nfce.ap.enabled`; quando `false`, ele aparece nas capacidades com
+`enabled: false` e chaves com prefixo `16` são rejeitadas antes da fila.
 
 ## Contrato do repositório
 
@@ -113,3 +114,17 @@ que a nota não contém aquele dado.
 4. Atualizar `GET /v1/nfces/capabilities`.
 5. Adicionar exemplos de entrada, resposta e limitações em esta documentação.
 6. Validar Ruff, compilação e consulta com proxy quando aplicável.
+
+### Bahia
+
+O módulo da Bahia usa o portal legado `nfe.sefaz.ba.gov.br`. A consulta por
+QR Code segue o redirecionamento do próprio portal e evita o captcha. Quando
+somente a chave é fornecida, o cliente mantém a sessão WebForms, envia a chave
+formatada e resolve o captcha anti-robô por OCR, tentando novamente em caso de
+rejeição.
+Depois da consulta, as abas de emitente, destinatário, produtos, totais,
+transporte, cobrança e informações adicionais são combinadas em uma resposta
+detalhada comum (`ParsedNFe`).
+
+O prefixo `29` identifica a Bahia e a integração pode ser habilitada ou
+desabilitada globalmente pelo registro `nfce.ba.enabled` na tabela `settings`.

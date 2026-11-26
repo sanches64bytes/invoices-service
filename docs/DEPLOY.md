@@ -72,17 +72,20 @@ Variáveis suportadas:
 | `TIMEZONE` | `America/Sao_Paulo` | Fuso da configuração do Celery |
 | `ENV_FILE` | `.env` | Arquivo alternativo de configuração |
 | `DATABASE_URL` | `sqlite:///./data/invoice-service.db` | URL do banco SQLAlchemy |
-| `NFCE__AC_ENABLED` | `true` | Habilita ou desabilita consultas do Acre |
-| `NFCE__AL_ENABLED` | `true` | Habilita ou desabilita consultas de Alagoas |
-| `NFCE__AM_ENABLED` | `true` | Habilita ou desabilita consultas do Amazonas |
-| `NFCE__AP_ENABLED` | `false` | Habilita ou desabilita consultas do Amapá |
-| `NFCE__RJ_ENABLED` | `true` | Habilita ou desabilita consultas do Rio de Janeiro |
-| `NFCE__SP_ENABLED` | `true` | Habilita ou desabilita consultas de São Paulo |
+As integrações estaduais não são controladas por variáveis de ambiente. O
+estado ativo fica persistido na tabela `settings` e pode ser alterado pelo
+CLI:
+
+```bash
+python main.py config state list
+python main.py config state enable BA
+python main.py config state disable AP
+```
 
 Não versione `.env`. Use `.env.example` como referência.
 
-O banco padrão é SQLite e as tabelas são criadas automaticamente na inicialização
-da API ou do worker. Para PostgreSQL, configure:
+O banco padrão é SQLite e as migrations são aplicadas automaticamente na
+inicialização da API ou do worker. Para PostgreSQL, configure:
 
 ```dotenv
 DATABASE_URL=postgresql+psycopg://usuario:senha@localhost:5432/invoice_service

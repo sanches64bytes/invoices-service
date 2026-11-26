@@ -4,7 +4,6 @@ from typing import Annotated
 
 import typer
 
-from config.settings import STATE_FLAG_FIELDS, set_state_enabled, state_enabled
 from persistence import init_db
 from persistence.clients import (
     create_client,
@@ -13,6 +12,11 @@ from persistence.clients import (
     list_clients,
     save_webhook,
     update_client,
+)
+from persistence.settings import (
+    STATE_SETTING_KEYS,
+    get_state_enabled,
+    set_state_enabled,
 )
 
 app = typer.Typer(help="Gerencia as configurações do serviço.")
@@ -26,8 +30,9 @@ app.add_typer(client_app, name="client")
 def list_states() -> None:
     """Lista o estado atual de cada integração estadual."""
 
-    for state in STATE_FLAG_FIELDS:
-        status = "enabled" if state_enabled(state) else "disabled"
+    init_db()
+    for state in STATE_SETTING_KEYS:
+        status = "enabled" if get_state_enabled(state) else "disabled"
         typer.echo(f"{state}: {status}")
 
 
@@ -35,9 +40,10 @@ def list_states() -> None:
 def enable_state(
     state: Annotated[str, typer.Argument(help="UF da integração, por exemplo SP.")],
 ) -> None:
-    """Ativa uma integração estadual e persiste a flag no .env."""
+    """Ativa uma integração estadual e persiste a configuração no banco."""
 
     try:
+        init_db()
         set_state_enabled(state, True)
     except ValueError as exc:
         typer.echo(str(exc), err=True)
@@ -49,9 +55,10 @@ def enable_state(
 def disable_state(
     state: Annotated[str, typer.Argument(help="UF da integração, por exemplo AP.")],
 ) -> None:
-    """Desativa uma integração estadual e persiste a flag no .env."""
+    """Desativa uma integração estadual e persiste a configuração no banco."""
 
     try:
+        init_db()
         set_state_enabled(state, False)
     except ValueError as exc:
         typer.echo(str(exc), err=True)

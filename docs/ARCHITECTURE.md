@@ -16,6 +16,7 @@ main.py
 ├── services/             casos de uso e tarefas Celery
 ├── repositories/         integrações externas por UF
 │   └── nfces/
+│       ├── ba/
 │       ├── am/
 │       ├── rj/
 │       └── sp/
@@ -62,6 +63,7 @@ Cada UF implementa o mesmo contrato `NFCeRepository.collect`. A fábrica
 
 | Prefixo | UF | Repositório |
 | --- | --- | --- |
+| `29` | BA | `repositories/nfces/ba` |
 | `12` | AC | `repositories/nfces/ac` |
 | `27` | AL | `repositories/nfces/al` |
 | `16` | AP | `repositories/nfces/ap` |
@@ -107,9 +109,10 @@ controle das consultas e permite trocar SQLite por PostgreSQL usando apenas
 `DATABASE_URL`. O polling usa o registro persistido como fonte de verdade e
 não consulta tarefas sem vínculo com o cliente autenticado.
 
-`NFCE__AP_ENABLED=false` marca o Amapá como `enabled: false` nas capacidades e
-rejeita chaves com prefixo `16` antes do enfileiramento. A flag desabilita o
-estado sem remover o módulo do código.
+As flags de estado são persistidas na tabela `settings`. Por exemplo, o
+registro `nfce.ap.enabled` marca o Amapá como `enabled: false` nas capacidades
+e rejeita chaves com prefixo `16` antes do enfileiramento, sem remover o
+módulo do código.
 
 As alterações do schema são controladas por Alembic em `migrations/`. A camada
 `persistence` aplica `upgrade head` na inicialização e não usa mais
@@ -122,6 +125,8 @@ As alterações do schema são controladas por Alembic em `migrations/`. A camad
 - em SP, o QR Code tem prioridade e evita o fluxo de captcha por chave;
 - em AM e RJ, o QR Code valida a chave e a extração detalhada segue o fluxo
   específico do estado;
+- na BA, o QR Code consulta diretamente o portal legado sem captcha; sem QR
+  Code, a chave usa o formulário WebForms com anti-robô e as abas detalhadas;
 - proxies são configurados por consulta e não são lidos implicitamente do
   ambiente pelo cliente HTTP;
 - chaves, QR Codes, captchas e corpos HTML não são registrados nos logs.

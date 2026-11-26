@@ -1,5 +1,4 @@
 import os
-from pathlib import Path
 
 from pydantic import BaseModel, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -13,12 +12,7 @@ class CelerySettings(BaseModel):
 
 
 class NFCeSettings(BaseModel):
-    ac_enabled: bool = True
-    al_enabled: bool = True
-    am_enabled: bool = True
-    ap_enabled: bool = False
-    rj_enabled: bool = True
-    sp_enabled: bool = True
+    """Non-persisted NFC-e integration settings."""
 
 
 class Settings(BaseSettings):
@@ -32,46 +26,3 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-
-STATE_FLAG_FIELDS = {
-    "AC": "ac_enabled",
-    "AL": "al_enabled",
-    "AM": "am_enabled",
-    "AP": "ap_enabled",
-    "RJ": "rj_enabled",
-    "SP": "sp_enabled",
-}
-
-
-def state_enabled(state: str) -> bool:
-    """Return whether the state integration is enabled in global settings."""
-
-    try:
-        field = STATE_FLAG_FIELDS[state.upper()]
-    except KeyError as exc:
-        raise ValueError(f"UF não suportada: {state}") from exc
-    return bool(getattr(settings.nfce, field))
-
-
-def set_state_enabled(state: str, enabled: bool) -> None:
-    """Persist one state flag in the configured environment file."""
-
-    normalized_state = state.upper()
-    field = STATE_FLAG_FIELDS.get(normalized_state)
-    if field is None:
-        raise ValueError(f"UF não suportada: {normalized_state}")
-
-    env_path = Path(ENV_FILE)
-    lines = env_path.read_text().splitlines() if env_path.exists() else []
-    key = f"NFCE__{normalized_state}_ENABLED"
-    replacement = f"{key}={'true' if enabled else 'false'}"
-    for index, line in enumerate(lines):
-        if line.startswith(f"{key}="):
-            lines[index] = replacement
-            break
-    else:
-        if lines and lines[-1]:
-            lines.append("")
-        lines.append(replacement)
-    env_path.write_text("\n".join(lines) + "\n")
-    setattr(settings.nfce, field, enabled)

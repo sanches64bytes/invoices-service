@@ -32,6 +32,7 @@ def consult_nfce_task(
     client_id = client_id or request_headers.get("client_id")
     if client_id is not None:
         client_id = int(client_id)
+    init_db()
     metadata: dict[str, object] = {
         "state": state_from_access_key(access_key),
         "response_type": "detailed",
@@ -41,7 +42,6 @@ def consult_nfce_task(
         "finished_at": None,
     }
     task_id = task.request.id
-    init_db()
     try:
         create_consultation(
             task_id=task_id,

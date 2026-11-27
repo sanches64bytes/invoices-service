@@ -11,7 +11,14 @@ import typer
 from textual.widgets import Button, Checkbox, DataTable, Input, TabbedContent, TextArea
 
 from cli.commands.nfce import consult, write_invoice
-from cli.tui import ConfirmScreen, InvoiceApp, TokenScreen, WebhookScreen, launch
+from cli.tui import (
+    ConfirmScreen,
+    InvoiceApp,
+    ProxyScreen,
+    TokenScreen,
+    WebhookScreen,
+    launch,
+)
 
 
 class InvoiceOutputTests(TestCase):
@@ -62,6 +69,62 @@ class TerminalLaunchTests(TestCase):
 
 
 class TextualInterfaceTests(IsolatedAsyncioTestCase):
+    @patch("cli.tui.list_proxies", return_value=[])
+    @patch("cli.tui.list_clients", return_value=[])
+    @patch("cli.tui.list_state_settings", return_value={})
+    @patch("cli.tui.init_db")
+    async def test_proxy_management(self, _init, _settings, _clients, listed) -> None:
+        proxy = SimpleNamespace(
+            proxy_id=3, url="http://user:secret@host.example:8080", enabled=True
+        )
+        app = InvoiceApp()
+        with (
+            patch("cli.tui.add_proxy", return_value=proxy) as add,
+            patch("cli.tui.edit_proxy", return_value=proxy) as edit,
+            patch("cli.tui.set_proxy_enabled", return_value=proxy) as toggle,
+            patch("cli.tui.delete_proxy", return_value=True) as delete,
+        ):
+            async with app.run_test() as pilot:
+                app.query_one(TabbedContent).active = "proxies-tab"
+                await pilot.pause()
+                app.query_one("#add-proxy", Button).press()
+                await pilot.pause()
+                self.assertIsInstance(app.screen, ProxyScreen)
+                editor = app.screen.query_one("#proxy-url", Input)
+                self.assertTrue(editor.password)
+                editor.value = "http://host.example:8080"
+                app.screen.query_one("#save-proxy", Button).press()
+                await pilot.pause()
+                add.assert_called_once_with("http://host.example:8080")
+
+                listed.return_value = [proxy]
+                app._refresh_proxies()
+                table = app.query_one("#proxies", DataTable)
+                self.assertNotIn("secret", str(table.get_row_at(0)))
+                app.query_one("#edit-proxy", Button).press()
+                await pilot.pause()
+                self.assertEqual(app.screen.query_one("#proxy-url", Input).value, "")
+                app.screen.query_one(
+                    "#proxy-url", Input
+                ).value = "https://new.example:8443"
+                app.screen.query_one("#save-proxy", Button).press()
+                await pilot.pause()
+                edit.assert_called_once_with(3, "https://new.example:8443")
+
+                app.query_one("#toggle-proxy", Button).press()
+                await pilot.pause()
+                toggle.assert_not_called()
+                app.screen.query_one("#confirm", Button).press()
+                await pilot.pause()
+                toggle.assert_called_once_with(3, False)
+
+                app.query_one("#delete-proxy", Button).press()
+                await pilot.pause()
+                delete.assert_not_called()
+                app.screen.query_one("#confirm", Button).press()
+                await pilot.pause()
+                delete.assert_called_once_with(3)
+
     @patch("cli.tui.list_clients", return_value=[])
     @patch("cli.tui.list_state_settings", return_value={"SP": True})
     @patch("cli.tui.init_db")

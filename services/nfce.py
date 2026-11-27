@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import parse_qs, unquote, urlparse
 
+from persistence.proxies import rotating_proxies
 from repositories.nfces.proxy import ProxyConfig
 from repositories.nfces.repository import NFCeRepositoryFactory
 from repositories.nfces.result import SummaryFallbackError
@@ -122,13 +123,14 @@ def consult_nfce(
 ) -> ParsedNFe:
     """Consult and normalize an NFC-e through the state repository."""
 
-    repository = NFCeRepositoryFactory.for_access_key(query.access_key, query.proxies)
+    proxies = query.proxies or rotating_proxies()
+    repository = NFCeRepositoryFactory.for_access_key(query.access_key, proxies)
     try:
         return repository.collect(
             query.access_key,
             query.qr_code,
             query.fallback,
-            query.proxies,
+            proxies,
             on_attempt,
         )
     except SummaryFallbackError as exc:

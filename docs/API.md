@@ -3,6 +3,10 @@
 Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
 serviço é `v0.1.35`.
 
+Os workers usam o pool global de proxies configurado em `config proxy` ou no
+TUI. Cada consulta começa pelo próximo proxy ativo; sem proxies ativos, usa
+conexão direta. Isso não altera o contrato HTTP.
+
 ## Execução
 
 ```bash

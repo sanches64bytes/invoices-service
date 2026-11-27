@@ -16,6 +16,14 @@ from persistence.clients import (
     save_webhook,
     update_client,
 )
+from persistence.proxies import (
+    add_proxy,
+    delete_proxy,
+    display_proxy_url,
+    edit_proxy,
+    list_proxies,
+    set_proxy_enabled,
+)
 from persistence.settings import (
     STATE_SETTING_KEYS,
     get_state_enabled,
@@ -25,8 +33,100 @@ from persistence.settings import (
 app = typer.Typer(help="Gerencia as configurações do serviço.")
 state_app = typer.Typer(help="Ativa ou desativa integrações estaduais de NFC-e.")
 client_app = typer.Typer(help="Gerencia clientes e seus webhooks.")
+proxy_app = typer.Typer(help="Gerencia o pool rotativo de proxies do sistema.")
 app.add_typer(state_app, name="state")
 app.add_typer(client_app, name="client")
+app.add_typer(proxy_app, name="proxy")
+
+
+@proxy_app.command("list")
+def list_proxies_command() -> None:
+    """Lista proxies sem mostrar credenciais."""
+
+    init_db()
+    for proxy in list_proxies():
+        status = "enabled" if proxy.enabled else "disabled"
+        typer.echo(f"{proxy.proxy_id}: {status}, {display_proxy_url(proxy.url)}")
+
+
+@proxy_app.command("add")
+def add_proxy_command(
+    url: Annotated[str, typer.Argument(help="URL HTTP/HTTPS do proxy.")],
+) -> None:
+    """Adiciona um proxy ativo ao pool global."""
+
+    try:
+        init_db()
+        proxy = add_proxy(url)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Proxy {proxy.proxy_id} adicionado: {display_proxy_url(proxy.url)}")
+
+
+@proxy_app.command("edit")
+def edit_proxy_command(
+    proxy_id: Annotated[int, typer.Argument(help="ID do proxy.")],
+    url: Annotated[str, typer.Argument(help="Nova URL HTTP/HTTPS.")],
+) -> None:
+    """Substitui a URL de um proxy."""
+
+    try:
+        init_db()
+        proxy = edit_proxy(proxy_id, url)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+    if proxy is None:
+        typer.echo(f"Proxy não encontrado: {proxy_id}", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Proxy {proxy_id} atualizado: {display_proxy_url(proxy.url)}")
+
+
+def _set_proxy_status(proxy_id: int, enabled: bool) -> None:
+    init_db()
+    proxy = set_proxy_enabled(proxy_id, enabled)
+    if proxy is None:
+        typer.echo(f"Proxy não encontrado: {proxy_id}", err=True)
+        raise typer.Exit(code=1)
+    status = "ativado" if enabled else "desativado"
+    typer.echo(f"Proxy {proxy_id} {status}.")
+
+
+@proxy_app.command("enable")
+def enable_proxy_command(
+    proxy_id: Annotated[int, typer.Argument(help="ID do proxy.")],
+) -> None:
+    """Inclui um proxy na rotação."""
+
+    _set_proxy_status(proxy_id, True)
+
+
+@proxy_app.command("disable")
+def disable_proxy_command(
+    proxy_id: Annotated[int, typer.Argument(help="ID do proxy.")],
+) -> None:
+    """Retira um proxy da rotação sem apagar o cadastro."""
+
+    _set_proxy_status(proxy_id, False)
+
+
+@proxy_app.command("delete")
+def delete_proxy_command(
+    proxy_id: Annotated[int, typer.Argument(help="ID do proxy.")],
+    confirm: Annotated[
+        bool, typer.Option("--yes", help="Confirma a exclusão sem perguntar.")
+    ] = False,
+) -> None:
+    """Exclui um proxy do pool global."""
+
+    if not confirm:
+        typer.confirm(f"Excluir o proxy {proxy_id}?", abort=True)
+    init_db()
+    if not delete_proxy(proxy_id):
+        typer.echo(f"Proxy não encontrado: {proxy_id}", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Proxy {proxy_id} excluído.")
 
 
 @state_app.command("list")

@@ -96,6 +96,9 @@ do `.env`; não é necessário editar a URL no `alembic.ini`.
 
 Os registros persistem o controle da consulta, status, tentativas, timestamps,
 resultado e erro. Proteja o banco e suas credenciais.
+O banco também guarda as URLs dos proxies cadastrados pelo CLI ou TUI,
+inclusive eventuais credenciais de autenticação. A rotação é compartilhada
+entre os workers por um contador persistido na tabela `settings`.
 
 ## Migrations
 

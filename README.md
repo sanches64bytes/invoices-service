@@ -48,6 +48,12 @@ mais de um, eles são alternados entre as tentativas de renovação da sessão:
 O cliente usa `trust_env=False`, portanto variáveis `HTTP_PROXY` e
 `HTTPS_PROXY` não são aplicadas sem configuração explícita.
 
+O pool global pode ser administrado com `main.py config proxy` ou na aba
+**Proxies** do TUI. As consultas começam por proxies ativos diferentes, em
+ordem circular, incluindo as consultas feitas pelos workers. `--proxy`
+substitui o pool global para uma consulta. Sem proxies ativos, usa-se conexão
+direta.
+
 ## Documentação
 
 - [API v1, endpoints e schemas](docs/API.md)

@@ -54,7 +54,7 @@ Quando a chave também é informada, os dois valores precisam corresponder:
 | `--qr-code` | Payload ou URL do QR Code |
 | `--fallback` | Habilita o modo de fallback definido pelo repositório |
 | `--compact` | Imprime o JSON em uma única linha |
-| `--proxy URL` | Proxy HTTP/HTTPS; pode ser repetido |
+| `--proxy URL` | Proxy HTTP/HTTPS para esta consulta; pode ser repetido e substitui o pool global |
 | `--output ARQUIVO` | Salva o JSON em arquivo novo com permissão `0600`, sem escrevê-lo no stdout |
 
 Para salvar o resultado diretamente, sem substituir um arquivo existente:
@@ -77,6 +77,27 @@ Se o arquivo já existir ou não puder ser criado, o comando termina com código
 
 Os proxies são validados antes da consulta e alternados entre tentativas de
 renovação de sessão. Use aspas quando a URL contiver caracteres especiais.
+Sem `--proxy`, as consultas do CLI, TUI e worker usam o pool global: cada nova
+consulta começa pelo próximo proxy ativo. Se a lista estiver vazia ou todos
+estiverem desativados, a consulta usa conexão direta.
+
+Gerencie o pool persistido pelo CLI ou pela aba **Proxies** do TUI:
+
+```bash
+.venv/bin/python main.py config proxy add http://proxy-1:8080
+.venv/bin/python main.py config proxy add http://proxy-2:8080
+.venv/bin/python main.py config proxy list
+.venv/bin/python main.py config proxy edit 1 http://proxy-novo:8080
+.venv/bin/python main.py config proxy disable 2
+.venv/bin/python main.py config proxy enable 2
+.venv/bin/python main.py config proxy delete 2
+```
+
+`delete` pede confirmação; `--yes` a dispensa. A listagem oculta credenciais
+embutidas na URL. No TUI, a URL é digitada em campo oculto e a edição exige
+informar uma URL nova. Evite passar credenciais como argumento de shell em
+ambientes que armazenam histórico; restrinja o acesso ao banco, que guarda as
+URLs dos proxies para uso pelos workers.
 
 ## Saída e erros
 
@@ -115,14 +136,15 @@ O TUI usa Textual e exige um terminal interativo. Navegue pelas abas com o
 mouse ou teclado, use `Tab` para avançar entre campos e botões, `F5` para
 atualizar a tabela visível e `Ctrl+Q` para sair. Ele permite consultar NFC-e
 por chave ou QR Code, acompanhar tentativas e percorrer o JSON de resultado.
-Também permite ver e ativar/desativar integrações estaduais e gerenciar
-clientes: criar, ativar/desativar, configurar ou remover webhook, renovar token
-e excluir. Ações que invalidam credenciais ou removem dados pedem confirmação.
+Também permite ver e ativar/desativar integrações estaduais, gerenciar a lista
+de proxies e gerenciar clientes: criar, ativar/desativar, configurar ou remover
+webhook, renovar token e excluir. Ações que invalidam credenciais ou removem
+dados pedem confirmação.
 Novos tokens de autenticação ou webhook são exibidos somente após a criação ou
 renovação; tokens já configurados nunca são mostrados. Ao editar apenas a URL
 do webhook, o token é mantido. A consulta roda em segundo
-plano para manter a interface responsiva. Para proxies e saída em arquivo, use
-o comando `nfce consult`.
+plano para manter a interface responsiva. Para saída em arquivo, use o comando
+`nfce consult`.
 
 ## Clientes e webhook
 

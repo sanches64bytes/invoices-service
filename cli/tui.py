@@ -36,7 +36,16 @@ from persistence.clients import (
     update_client,
     validate_webhook_url,
 )
-from persistence.models import ClientRecord
+from persistence.models import ClientRecord, ProxyRecord
+from persistence.proxies import (
+    add_proxy,
+    delete_proxy,
+    display_proxy_url,
+    edit_proxy,
+    list_proxies,
+    set_proxy_enabled,
+    validate_proxy_url,
+)
 from persistence.settings import list_state_settings, set_state_enabled
 from repositories.nfces.support import STATE_BY_CODE
 from services.nfce import NFCeQuery, consult_nfce, serialize_invoice
@@ -156,6 +165,48 @@ class TokenScreen(ModalScreen[None]):
             self.dismiss(None)
 
 
+class ProxyScreen(ModalScreen[str]):
+    """Collect a proxy URL without displaying stored credentials."""
+
+    CSS = """
+    ProxyScreen { align: center middle; }
+    #proxy-dialog { width: 76; height: 15; padding: 1 2;
+                    border: thick $accent; background: $surface; }
+    #proxy-dialog Horizontal { height: 3; margin-top: 1; }
+    #proxy-error { height: 2; }
+    """
+
+    def __init__(self, editing: bool = False) -> None:
+        super().__init__()
+        self.editing = editing
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="proxy-dialog"):
+            action = "Nova URL" if self.editing else "URL"
+            yield Label(f"{action} HTTP/HTTPS do proxy (credenciais ocultas)")
+            yield Input(placeholder="http://host:porta", password=True, id="proxy-url")
+            yield Static("", id="proxy-error")
+            with Horizontal():
+                yield Button("Salvar", variant="primary", id="save-proxy")
+                yield Button("Cancelar", id="cancel-proxy")
+
+    def on_mount(self) -> None:
+        self.query_one("#proxy-url", Input).focus()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "cancel-proxy":
+            self.query_one("#proxy-url", Input).value = ""
+            self.dismiss(None)
+            return
+        try:
+            url = validate_proxy_url(self.query_one("#proxy-url", Input).value)
+        except ValueError as exc:
+            self.query_one("#proxy-error", Static).update(Text(str(exc)))
+            return
+        self.query_one("#proxy-url", Input).value = ""
+        self.dismiss(url)
+
+
 class InvoiceApp(App[None]):
     """Consult invoices and manage local state settings."""
 
@@ -167,7 +218,7 @@ class InvoiceApp(App[None]):
     .field-label { margin: 1 0 0 0; }
     #query-actions, .table-actions, .client-actions { height: 3; margin: 1 0; }
     Button { margin-right: 1; }
-    #query-status, #states-status, #clients-status { height: 2; }
+    #query-status, #states-status, #clients-status, #proxies-status { height: 2; }
     #result { height: 1fr; border: round $accent; }
     DataTable { height: 1fr; border: round $accent; }
     """
@@ -210,13 +261,25 @@ class InvoiceApp(App[None]):
                     yield Button("Excluir cliente", variant="error", id="delete-client")
                 yield Static("Tokens não são exibidos.", id="clients-status")
                 yield DataTable(cursor_type="row", id="clients")
+            with TabPane("Proxies", id="proxies-tab"):
+                with Horizontal(classes="table-actions"):
+                    yield Button("Atualizar", id="refresh-proxies")
+                    yield Button("Adicionar", variant="primary", id="add-proxy")
+                    yield Button("Editar URL", id="edit-proxy")
+                with Horizontal(classes="table-actions"):
+                    yield Button("Ativar/desativar", id="toggle-proxy")
+                    yield Button("Excluir", variant="error", id="delete-proxy")
+                yield Static("Credenciais não são exibidas.", id="proxies-status")
+                yield DataTable(cursor_type="row", id="proxies")
         yield Footer()
 
     def on_mount(self) -> None:
         self.query_one("#states", DataTable).add_columns("UF", "Situação")
         self.query_one("#clients", DataTable).add_columns("ID", "Situação", "Webhook")
+        self.query_one("#proxies", DataTable).add_columns("ID", "Situação", "Destino")
         self._refresh_states()
         self._refresh_clients()
+        self._refresh_proxies()
         self.query_one("#access-key", Input).focus()
 
     def _set_status(self, selector: str, message: str) -> None:
@@ -254,12 +317,33 @@ class InvoiceApp(App[None]):
             )
         self._set_status("#clients-status", f"{len(clients)} clientes carregados.")
 
+    def _refresh_proxies(self) -> None:
+        try:
+            init_db()
+            proxies = list_proxies()
+        except Exception:
+            self._set_status("#proxies-status", "Não foi possível carregar proxies.")
+            return
+        table = self.query_one("#proxies", DataTable)
+        table.clear()
+        self._proxies_by_id = {proxy.proxy_id: proxy for proxy in proxies}
+        for proxy in proxies:
+            table.add_row(
+                str(proxy.proxy_id),
+                "Ativo" if proxy.enabled else "Inativo",
+                display_proxy_url(proxy.url),
+                key=str(proxy.proxy_id),
+            )
+        self._set_status("#proxies-status", f"{len(proxies)} proxies carregados.")
+
     def action_refresh(self) -> None:
         active = self.query_one(TabbedContent).active
         if active == "states-tab":
             self._refresh_states()
         elif active == "clients-tab":
             self._refresh_clients()
+        elif active == "proxies-tab":
+            self._refresh_proxies()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         match event.button.id:
@@ -269,6 +353,18 @@ class InvoiceApp(App[None]):
                 self._refresh_states()
             case "refresh-clients":
                 self._refresh_clients()
+            case "refresh-proxies":
+                self._refresh_proxies()
+            case "add-proxy":
+                self._edit_proxy(None)
+            case "edit-proxy":
+                proxy = self._selected_proxy()
+                if proxy is not None:
+                    self._edit_proxy(proxy)
+            case "toggle-proxy":
+                self._request_proxy_toggle()
+            case "delete-proxy":
+                self._request_proxy_delete()
             case "toggle-state":
                 self._request_state_toggle()
             case "create-client":
@@ -283,6 +379,74 @@ class InvoiceApp(App[None]):
                 self._request_token_rotation()
             case "delete-client":
                 self._request_client_delete()
+
+    def _selected_proxy(self) -> ProxyRecord | None:
+        table = self.query_one("#proxies", DataTable)
+        if table.row_count == 0:
+            self._set_status("#proxies-status", "Nenhum proxy selecionado.")
+            return None
+        proxy_id = int(str(table.get_row_at(table.cursor_row)[0]))
+        return self._proxies_by_id.get(proxy_id)
+
+    def _edit_proxy(self, proxy: ProxyRecord | None) -> None:
+        def after_edit(url: str | None) -> None:
+            if url is None:
+                return
+            try:
+                updated = (
+                    add_proxy(url) if proxy is None else edit_proxy(proxy.proxy_id, url)
+                )
+            except Exception:
+                self._set_status("#proxies-status", "Não foi possível salvar o proxy.")
+                return
+            self._refresh_proxies()
+            if updated is not None:
+                self._set_status("#proxies-status", f"Proxy {updated.proxy_id} salvo.")
+
+        self.push_screen(ProxyScreen(editing=proxy is not None), after_edit)
+
+    def _request_proxy_toggle(self) -> None:
+        proxy = self._selected_proxy()
+        if proxy is None:
+            return
+        enabled = not proxy.enabled
+        action = "ativar" if enabled else "desativar"
+
+        def after_confirmation(confirmed: bool | None) -> None:
+            if confirmed:
+                try:
+                    set_proxy_enabled(proxy.proxy_id, enabled)
+                except Exception:
+                    self._set_status(
+                        "#proxies-status", "Não foi possível atualizar o proxy."
+                    )
+                    return
+                self._refresh_proxies()
+
+        self.push_screen(
+            ConfirmScreen(f"Deseja {action} o proxy {proxy.proxy_id}?"),
+            after_confirmation,
+        )
+
+    def _request_proxy_delete(self) -> None:
+        proxy = self._selected_proxy()
+        if proxy is None:
+            return
+
+        def after_confirmation(confirmed: bool | None) -> None:
+            if confirmed:
+                try:
+                    delete_proxy(proxy.proxy_id)
+                except Exception:
+                    self._set_status(
+                        "#proxies-status", "Não foi possível excluir o proxy."
+                    )
+                    return
+                self._refresh_proxies()
+
+        self.push_screen(
+            ConfirmScreen(f"Excluir o proxy {proxy.proxy_id}?"), after_confirmation
+        )
 
     def _request_state_toggle(self) -> None:
         table = self.query_one("#states", DataTable)

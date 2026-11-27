@@ -10,7 +10,7 @@ import httpx
 class ProxyConfig:
     """Proxy configuration owned by a repository consultation."""
 
-    url: str
+    url: str = field(repr=False)
     username: str | None = None
     password: str | None = field(default=None, repr=False)
 

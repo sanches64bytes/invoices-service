@@ -34,6 +34,7 @@ resumido.
 | RO | `11` | chave e QR Code | detalhada | Portal público SEFIN-RO; CAPTCHA de imagem, OCR e consulta detalhada |
 | RR | `14` | chave e QR Code | detalhada | Portal GeneXus; QR direto e chave com CAPTCHA de imagem |
 | RS | `43` | chave e QR Code | detalhada | Chave usa portal legado detalhado; QR usa endpoint SVRS resumido |
+| TO | `17` | somente QR Code | detalhada | Endpoint JSON da SEFAZ-TO; retorna XML completo; chave isolada exige reCAPTCHA |
 
 As capacidades publicadas pela API são a fonte operacional para verificar
 suporte disponível:

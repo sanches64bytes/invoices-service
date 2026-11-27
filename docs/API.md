@@ -1,7 +1,7 @@
 # API v1
 
 Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
-serviço é `v0.1.31`.
+serviço é `v0.1.32`.
 
 ## Execução
 

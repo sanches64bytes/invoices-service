@@ -16,6 +16,7 @@ STATE_SETTING_KEYS = {
     "RO": "nfce.ro.enabled",
     "RR": "nfce.rr.enabled",
     "RS": "nfce.rs.enabled",
+    "TO": "nfce.to.enabled",
     "AC": "nfce.ac.enabled",
     "AL": "nfce.al.enabled",
     "AM": "nfce.am.enabled",

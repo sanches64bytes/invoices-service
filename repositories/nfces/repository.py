@@ -21,6 +21,7 @@ from .rr import collect as collect_rr
 from .rs import collect as collect_rs
 from .sp import ParsedNFe, collect
 from .support import state_for_access_key
+from .to import collect as collect_to
 
 
 class NFCeRepository(Protocol):
@@ -65,6 +66,8 @@ class NFCeRepositoryFactory:
             return _RRRepository(proxies)
         if state_code == "43":
             return _RSRepository(proxies)
+        if state_code == "17":
+            return _TORepository(proxies)
         if state_code == "16":
             return _APRepository(proxies)
         if state_code == "12":
@@ -303,6 +306,27 @@ class _RSRepository:
         on_attempt: Callable[[int], None] | None = None,
     ) -> ParsedNFe:
         return collect_rs(
+            access_key,
+            qr_code,
+            fallback=fallback,
+            proxies=proxies or self._proxies,
+            on_attempt=on_attempt,
+        )
+
+
+class _TORepository:
+    def __init__(self, proxies: tuple[ProxyConfig, ...] = ()) -> None:
+        self._proxies = proxies
+
+    def collect(
+        self,
+        access_key: str,
+        qr_code: str | None = None,
+        fallback: bool = False,
+        proxies: tuple[ProxyConfig, ...] = (),
+        on_attempt: Callable[[int], None] | None = None,
+    ) -> ParsedNFe:
+        return collect_to(
             access_key,
             qr_code,
             fallback=fallback,

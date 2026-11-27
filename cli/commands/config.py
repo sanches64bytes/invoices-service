@@ -6,6 +6,8 @@ import typer
 
 from persistence import init_db
 from persistence.clients import (
+    clear_webhook,
+    configure_webhook,
     create_client,
     delete_client,
     get_client_by_id,
@@ -92,25 +94,59 @@ def webhook(
         typer.Option("--url", help="URL HTTPS que receberá os eventos."),
     ],
     webhook_token: Annotated[
-        str,
+        str | None,
         typer.Option(
-            "--webhook-token", help="Token enviado para autenticar o webhook."
+            "--webhook-token", help="Token manual legado; por padrão é gerado."
         ),
-    ],
+    ] = None,
+    rotate_token: Annotated[
+        bool,
+        typer.Option("--rotate-token", help="Gera um novo token do webhook."),
+    ] = False,
 ) -> None:
     """Define ou atualiza o webhook de um cliente."""
 
+    if webhook_token is not None and rotate_token:
+        typer.echo("Escolha --webhook-token ou --rotate-token.", err=True)
+        raise typer.Exit(code=2)
     try:
         init_db()
-        client = save_webhook(
-            client_id=client_id,
-            webhook_url=url,
-            webhook_token=webhook_token,
-        )
+        if webhook_token is not None:
+            client = save_webhook(
+                client_id=client_id,
+                webhook_url=url,
+                webhook_token=webhook_token,
+            )
+            generated_token = None
+        else:
+            client, generated_token = configure_webhook(
+                client_id, url, rotate_token=rotate_token
+            )
     except Exception as exc:
         typer.echo(f"Falha ao configurar webhook: {exc}", err=True)
         raise typer.Exit(code=1) from exc
     typer.echo(f"Webhook configurado para o cliente: {client.client_id}")
+    if generated_token is not None:
+        typer.echo(f"Token do webhook (guarde agora): {generated_token}")
+
+
+@client_app.command("clear-webhook")
+def clear_client_webhook(
+    client_id: Annotated[int, typer.Argument(help="ID inteiro do cliente.")],
+    confirm: Annotated[
+        bool,
+        typer.Option("--yes", help="Confirma a remoção sem perguntar."),
+    ] = False,
+) -> None:
+    """Remove a URL e o token do webhook de um cliente."""
+
+    if not confirm:
+        typer.confirm(f"Remover o webhook do cliente {client_id}?", abort=True)
+    init_db()
+    if not clear_webhook(client_id):
+        typer.echo(f"Cliente não encontrado: {client_id}", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Webhook removido do cliente: {client_id}")
 
 
 @client_app.command("rotate-token")

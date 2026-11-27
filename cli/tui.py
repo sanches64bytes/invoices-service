@@ -1,215 +1,525 @@
-"""Interactive terminal interface for local NFC-e operations."""
+"""Textual interface for local NFC-e operations."""
 
 from __future__ import annotations
 
-import curses
 import json
 import sys
 
 import typer
+from rich.text import Text
+from textual import work
+from textual.app import App, ComposeResult
+from textual.containers import Horizontal, Vertical
+from textual.screen import ModalScreen
+from textual.widgets import (
+    Button,
+    Checkbox,
+    DataTable,
+    Footer,
+    Header,
+    Input,
+    Label,
+    Static,
+    TabbedContent,
+    TabPane,
+    TextArea,
+)
 
 from persistence import init_db
-from persistence.clients import list_clients
+from persistence.clients import (
+    clear_webhook,
+    configure_webhook,
+    create_client,
+    delete_client,
+    list_clients,
+    rotate_auth_token,
+    update_client,
+    validate_webhook_url,
+)
+from persistence.models import ClientRecord
 from persistence.settings import list_state_settings, set_state_enabled
 from repositories.nfces.support import STATE_BY_CODE
 from services.nfce import NFCeQuery, consult_nfce, serialize_invoice
 
 
-def _draw(screen: curses.window, title: str, lines: list[str], footer: str) -> None:
-    screen.erase()
-    height, width = screen.getmaxyx()
-    if height < 3 or width < 12:
-        screen.refresh()
-        return
-    for row, line in enumerate([title, "", *lines[: height - 4], "", footer]):
-        if row >= height:
-            break
-        screen.addnstr(row, 0, line, width - 1)
-    screen.refresh()
+class ConfirmScreen(ModalScreen[bool]):
+    """Ask for confirmation before changing a state integration."""
+
+    CSS = """
+    ConfirmScreen { align: center middle; }
+    #dialog { width: 56; height: 9; padding: 1 2; border: thick $accent;
+              background: $surface; }
+    #dialog Label { height: 2; width: 100%; content-align: center middle; }
+    #dialog Horizontal { height: 3; align: center middle; }
+    #dialog Button { margin: 0 1; }
+    """
+
+    def __init__(self, question: str) -> None:
+        super().__init__()
+        self.question = question
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="dialog"):
+            yield Label(self.question)
+            with Horizontal():
+                yield Button("Confirmar", variant="warning", id="confirm")
+                yield Button("Cancelar", id="cancel")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        self.dismiss(event.button.id == "confirm")
 
 
-def _menu(screen: curses.window, title: str, options: list[str]) -> int | None:
-    selected = 0
-    while True:
-        lines = [
-            f"{'>' if index == selected else ' '} {label}"
-            for index, label in enumerate(options)
-        ]
-        _draw(screen, title, lines, "↑/↓ ou j/k: navegar  Enter: escolher  q: voltar")
-        key = screen.get_wch()
-        if key in (curses.KEY_DOWN, "j"):
-            selected = (selected + 1) % len(options)
-        elif key in (curses.KEY_UP, "k"):
-            selected = (selected - 1) % len(options)
-        elif key in (curses.KEY_ENTER, "\n", "\r"):
-            return selected
-        elif key in ("q", "Q", "\x1b"):
-            return None
+class WebhookScreen(ModalScreen[tuple[str, bool]]):
+    """Edit a webhook URL and optionally rotate its generated secret."""
 
+    CSS = """
+    WebhookScreen { align: center middle; }
+    #webhook-dialog { width: 76; height: 18; padding: 1 2;
+                      border: thick $accent; background: $surface; }
+    #webhook-dialog Label { margin-top: 1; }
+    #webhook-dialog Horizontal { height: 3; margin-top: 1; }
+    #webhook-dialog Button { margin-right: 1; }
+    #webhook-error { height: 2; }
+    """
 
-def _prompt(screen: curses.window, label: str, max_length: int = 2048) -> str | None:
-    value = ""
-    try:
-        curses.curs_set(1)
-    except curses.error:
-        pass
-    try:
-        while True:
-            height, width = screen.getmaxyx()
-            visible = value[-max(1, width - 2) :]
-            _draw(
-                screen,
-                label,
-                [visible, "", f"Limite: {max_length} caracteres"],
-                "Enter: confirmar  Esc: cancelar  Backspace: apagar",
-            )
-            if height >= 3 and width >= 12:
-                screen.move(2, min(len(visible), width - 2))
-            key = screen.get_wch()
-            if key in (curses.KEY_ENTER, "\n", "\r"):
-                return value.strip()
-            if key == "\x1b":
-                return None
-            if key in (curses.KEY_BACKSPACE, "\x7f", "\b"):
-                value = value[:-1]
-            elif isinstance(key, str) and key.isprintable() and len(value) < max_length:
-                value += key
-    finally:
+    def __init__(self, url: str | None, has_token: bool) -> None:
+        super().__init__()
+        self.url = url or ""
+        self.has_token = has_token
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="webhook-dialog"):
+            yield Label("URL HTTPS do webhook")
+            yield Input(value=self.url, placeholder="https://...", id="webhook-url")
+            if self.has_token and self.url:
+                yield Checkbox("Gerar novo token do webhook", id="rotate-webhook-token")
+            else:
+                yield Label("Um token será gerado automaticamente.")
+            yield Static("", id="webhook-error")
+            with Horizontal():
+                yield Button("Salvar", variant="primary", id="save-webhook")
+                yield Button("Cancelar", id="cancel-webhook")
+
+    def on_mount(self) -> None:
+        self.query_one("#webhook-url", Input).focus()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "cancel-webhook":
+            self.dismiss(None)
+            return
+        url = self.query_one("#webhook-url", Input).value.strip()
         try:
-            curses.curs_set(0)
-        except curses.error:
-            pass
-
-
-def _message(screen: curses.window, title: str, message: str) -> None:
-    _draw(screen, title, message.splitlines(), "Pressione qualquer tecla para voltar")
-    screen.get_wch()
-
-
-def _confirm(screen: curses.window, message: str) -> bool:
-    _draw(
-        screen,
-        "Confirmar",
-        [message],
-        "s: confirmar  qualquer outra tecla: cancelar",
-    )
-    return screen.get_wch() in ("s", "S")
-
-
-def _view(screen: curses.window, title: str, content: str) -> None:
-    lines = content.splitlines()
-    top = 0
-    while True:
-        height, _ = screen.getmaxyx()
-        page_size = max(1, height - 4)
-        _draw(
-            screen,
-            title,
-            lines[top : top + page_size],
-            f"Linhas {top + 1}-{min(top + page_size, len(lines))}/{len(lines)}  "
-            "↑/↓: rolar  q: voltar",
+            url = validate_webhook_url(url)
+        except ValueError as exc:
+            self.query_one("#webhook-error", Static).update(Text(str(exc)))
+            return
+        rotate = (
+            self.query_one("#rotate-webhook-token", Checkbox).value
+            if self.has_token and self.url
+            else False
         )
-        key = screen.get_wch()
-        if key in (curses.KEY_DOWN, "j"):
-            top = min(max(0, len(lines) - page_size), top + 1)
-        elif key in (curses.KEY_UP, "k"):
-            top = max(0, top - 1)
-        elif key in (curses.KEY_NPAGE, " "):
-            top = min(max(0, len(lines) - page_size), top + page_size)
-        elif key == curses.KEY_PPAGE:
-            top = max(0, top - page_size)
-        elif key in ("q", "Q", "\x1b"):
+        self.dismiss((url, rotate))
+
+
+class TokenScreen(ModalScreen[None]):
+    """Show a newly generated token exactly once."""
+
+    CSS = """
+    TokenScreen { align: center middle; }
+    #token-dialog { width: 76; height: 14; padding: 1 2;
+                    border: thick $warning; background: $surface; }
+    #token-dialog Label { height: 2; }
+    #token-value { width: 100%; height: 3; }
+    #token-dialog Button { margin-top: 1; }
+    """
+
+    def __init__(self, client_id: int, token: str, *, webhook: bool = False) -> None:
+        super().__init__()
+        self.client_id = client_id
+        self.token = token
+        self.webhook = webhook
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="token-dialog"):
+            kind = "webhook" if self.webhook else "autenticação"
+            yield Label(
+                f"Token de {kind} do cliente {self.client_id}. Copie agora; "
+                "exibido só uma vez."
+            )
+            yield TextArea(self.token, read_only=True, id="token-value")
+            yield Button("Fechar", variant="primary", id="close-token")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "close-token":
+            self.query_one("#token-value", TextArea).load_text("")
+            self.token = ""
+            self.dismiss(None)
+
+
+class InvoiceApp(App[None]):
+    """Consult invoices and manage local state settings."""
+
+    TITLE = "Invoice Service"
+    BINDINGS = [("ctrl+q", "quit", "Sair"), ("f5", "refresh", "Atualizar")]
+    CSS = """
+    Screen { background: $background; }
+    TabPane { padding: 1 2; }
+    .field-label { margin: 1 0 0 0; }
+    #query-actions, .table-actions, .client-actions { height: 3; margin: 1 0; }
+    Button { margin-right: 1; }
+    #query-status, #states-status, #clients-status { height: 2; }
+    #result { height: 1fr; border: round $accent; }
+    DataTable { height: 1fr; border: round $accent; }
+    """
+
+    def compose(self) -> ComposeResult:
+        yield Header(show_clock=True)
+        with TabbedContent():
+            with TabPane("Consultar NFC-e", id="consult-tab"):
+                yield Label("Chave de acesso", classes="field-label")
+                yield Input(
+                    placeholder="44 dígitos; opcional com QR Code", id="access-key"
+                )
+                yield Label("QR Code", classes="field-label")
+                yield Input(
+                    placeholder="Payload ou URL pública; opcional com chave",
+                    max_length=2048,
+                    id="qr-code",
+                )
+                with Horizontal(id="query-actions"):
+                    yield Checkbox("Usar fallback", id="fallback")
+                    yield Button("Consultar", variant="primary", id="consult")
+                yield Static("Informe a chave ou o QR Code.", id="query-status")
+                yield TextArea(read_only=True, soft_wrap=True, id="result")
+            with TabPane("Estados", id="states-tab"):
+                with Horizontal(classes="table-actions"):
+                    yield Button("Atualizar", id="refresh-states")
+                    yield Button("Alternar estado selecionado", id="toggle-state")
+                yield Static("Selecione uma UF na tabela.", id="states-status")
+                yield DataTable(cursor_type="row", id="states")
+            with TabPane("Clientes", id="clients-tab"):
+                with Horizontal(classes="client-actions"):
+                    yield Button("Atualizar", id="refresh-clients")
+                    yield Button("Novo cliente", variant="primary", id="create-client")
+                    yield Button("Ativar/desativar", id="toggle-client")
+                with Horizontal(classes="client-actions"):
+                    yield Button("Adicionar/editar webhook", id="edit-webhook")
+                    yield Button("Remover webhook", id="clear-webhook")
+                with Horizontal(classes="client-actions"):
+                    yield Button("Renovar token", id="rotate-token")
+                    yield Button("Excluir cliente", variant="error", id="delete-client")
+                yield Static("Tokens não são exibidos.", id="clients-status")
+                yield DataTable(cursor_type="row", id="clients")
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.query_one("#states", DataTable).add_columns("UF", "Situação")
+        self.query_one("#clients", DataTable).add_columns("ID", "Situação", "Webhook")
+        self._refresh_states()
+        self._refresh_clients()
+        self.query_one("#access-key", Input).focus()
+
+    def _set_status(self, selector: str, message: str) -> None:
+        self.query_one(selector, Static).update(Text(message))
+
+    def _refresh_states(self) -> None:
+        try:
+            init_db()
+            settings = list_state_settings()
+        except Exception:
+            self._set_status("#states-status", "Não foi possível carregar os estados.")
+            return
+        table = self.query_one("#states", DataTable)
+        table.clear()
+        for state, enabled in sorted(settings.items()):
+            table.add_row(state, "Ativo" if enabled else "Inativo", key=state)
+        self._set_status("#states-status", f"{len(settings)} estados carregados.")
+
+    def _refresh_clients(self) -> None:
+        try:
+            init_db()
+            clients = list_clients()
+        except Exception:
+            self._set_status("#clients-status", "Não foi possível carregar clientes.")
+            return
+        table = self.query_one("#clients", DataTable)
+        table.clear()
+        self._clients_by_id = {client.client_id: client for client in clients}
+        for client in clients:
+            table.add_row(
+                str(client.client_id),
+                "Ativo" if client.enabled else "Inativo",
+                "Configurado" if client.webhook_url else "Ausente",
+                key=str(client.client_id),
+            )
+        self._set_status("#clients-status", f"{len(clients)} clientes carregados.")
+
+    def action_refresh(self) -> None:
+        active = self.query_one(TabbedContent).active
+        if active == "states-tab":
+            self._refresh_states()
+        elif active == "clients-tab":
+            self._refresh_clients()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        match event.button.id:
+            case "consult":
+                self._start_consultation()
+            case "refresh-states":
+                self._refresh_states()
+            case "refresh-clients":
+                self._refresh_clients()
+            case "toggle-state":
+                self._request_state_toggle()
+            case "create-client":
+                self._create_client()
+            case "toggle-client":
+                self._request_client_toggle()
+            case "edit-webhook":
+                self._edit_webhook()
+            case "clear-webhook":
+                self._request_webhook_clear()
+            case "rotate-token":
+                self._request_token_rotation()
+            case "delete-client":
+                self._request_client_delete()
+
+    def _request_state_toggle(self) -> None:
+        table = self.query_one("#states", DataTable)
+        if not table.row_count:
+            self._set_status("#states-status", "Nenhuma UF disponível.")
+            return
+        state = str(table.get_row_at(table.cursor_row)[0])
+        enabled = str(table.get_row_at(table.cursor_row)[1]) == "Inativo"
+        action = "ativar" if enabled else "desativar"
+
+        def after_confirmation(confirmed: bool | None) -> None:
+            if confirmed:
+                try:
+                    set_state_enabled(state, enabled)
+                except Exception:
+                    self._set_status(
+                        "#states-status", "Não foi possível atualizar a UF."
+                    )
+                    return
+                self._refresh_states()
+                self._set_status("#states-status", f"UF {state} atualizada.")
+
+        self.push_screen(ConfirmScreen(f"Deseja {action} {state}?"), after_confirmation)
+
+    def _selected_client(self) -> ClientRecord | None:
+        table = self.query_one("#clients", DataTable)
+        if table.row_count == 0:
+            self._set_status("#clients-status", "Nenhum cliente selecionado.")
+            return None
+        client_id = int(str(table.get_row_at(table.cursor_row)[0]))
+        return self._clients_by_id.get(client_id)
+
+    def _create_client(self) -> None:
+        try:
+            client, token = create_client()
+        except Exception:
+            self._set_status("#clients-status", "Não foi possível criar o cliente.")
+            return
+        self._refresh_clients()
+        self.push_screen(TokenScreen(client.client_id, token))
+
+    def _request_client_toggle(self) -> None:
+        client = self._selected_client()
+        if client is None:
+            return
+        enabled = not client.enabled
+        action = "ativar" if enabled else "desativar"
+
+        def after_confirmation(confirmed: bool | None) -> None:
+            if not confirmed:
+                return
+            try:
+                updated = update_client(client.client_id, enabled=enabled)
+            except Exception:
+                self._set_status(
+                    "#clients-status", "Não foi possível atualizar o cliente."
+                )
+                return
+            self._refresh_clients()
+            if updated is not None:
+                self._set_status(
+                    "#clients-status", f"Cliente {client.client_id} atualizado."
+                )
+
+        self.push_screen(
+            ConfirmScreen(f"Deseja {action} o cliente {client.client_id}?"),
+            after_confirmation,
+        )
+
+    def _edit_webhook(self) -> None:
+        client = self._selected_client()
+        if client is None:
             return
 
+        def after_edit(values: tuple[str, bool] | None) -> None:
+            if values is None:
+                return
+            url, rotate = values
+            try:
+                updated, token = configure_webhook(
+                    client.client_id, url, rotate_token=rotate
+                )
+            except Exception:
+                self._set_status(
+                    "#clients-status", "Não foi possível salvar o webhook."
+                )
+                return
+            self._refresh_clients()
+            self._set_status(
+                "#clients-status", f"Webhook do cliente {client.client_id} salvo."
+            )
+            if token is not None:
+                self.push_screen(TokenScreen(updated.client_id, token, webhook=True))
 
-def _consult(screen: curses.window) -> None:
-    access_key = _prompt(screen, "Chave de acesso (vazia se usar QR Code)")
-    if access_key is None:
-        return
-    qr_code = _prompt(screen, "Payload ou URL do QR Code (opcional)")
-    if qr_code is None:
-        return
-    fallback = _confirm(screen, "Ativar o modo de fallback do repositório?")
-    try:
-        init_db()
-        query = NFCeQuery.from_values(
-            access_key=access_key or None,
-            qr_code=qr_code or None,
-            fallback=fallback,
+        self.push_screen(
+            WebhookScreen(client.webhook_url, bool(client.webhook_token)), after_edit
         )
+
+    def _request_webhook_clear(self) -> None:
+        client = self._selected_client()
+        if client is None:
+            return
+        if not client.webhook_url and not client.webhook_token:
+            self._set_status("#clients-status", "Este cliente não tem webhook.")
+            return
+
+        def after_confirmation(confirmed: bool | None) -> None:
+            if not confirmed:
+                return
+            try:
+                removed = clear_webhook(client.client_id)
+            except Exception:
+                self._set_status(
+                    "#clients-status", "Não foi possível remover o webhook."
+                )
+                return
+            self._refresh_clients()
+            if removed:
+                self._set_status(
+                    "#clients-status",
+                    f"Webhook do cliente {client.client_id} removido.",
+                )
+
+        self.push_screen(
+            ConfirmScreen(f"Remover o webhook do cliente {client.client_id}?"),
+            after_confirmation,
+        )
+
+    def _request_token_rotation(self) -> None:
+        client = self._selected_client()
+        if client is None:
+            return
+
+        def after_confirmation(confirmed: bool | None) -> None:
+            if not confirmed:
+                return
+            try:
+                result = rotate_auth_token(client.client_id)
+            except Exception:
+                self._set_status("#clients-status", "Não foi possível renovar o token.")
+                return
+            if result is None:
+                self._set_status("#clients-status", "Cliente não encontrado.")
+                return
+            updated, token = result
+            self._refresh_clients()
+            self.push_screen(TokenScreen(updated.client_id, token))
+
+        self.push_screen(
+            ConfirmScreen(f"Renovar o token do cliente {client.client_id}?"),
+            after_confirmation,
+        )
+
+    def _request_client_delete(self) -> None:
+        client = self._selected_client()
+        if client is None:
+            return
+
+        def after_confirmation(confirmed: bool | None) -> None:
+            if not confirmed:
+                return
+            try:
+                removed = delete_client(client.client_id)
+            except Exception:
+                self._set_status(
+                    "#clients-status", "Não foi possível excluir o cliente."
+                )
+                return
+            self._refresh_clients()
+            if removed:
+                self._set_status(
+                    "#clients-status", f"Cliente {client.client_id} excluído."
+                )
+
+        self.push_screen(
+            ConfirmScreen(
+                f"Excluir o cliente {client.client_id} e invalidar seu token?"
+            ),
+            after_confirmation,
+        )
+
+    def _start_consultation(self) -> None:
+        access_key = self.query_one("#access-key", Input).value.strip() or None
+        qr_code = self.query_one("#qr-code", Input).value.strip() or None
+        fallback = self.query_one("#fallback", Checkbox).value
+        try:
+            init_db()
+            query = NFCeQuery.from_values(
+                access_key=access_key, qr_code=qr_code, fallback=fallback
+            )
+        except ValueError as exc:
+            self._set_status("#query-status", str(exc))
+            return
+        except Exception:
+            self._set_status("#query-status", "Não foi possível validar a consulta.")
+            return
         state = STATE_BY_CODE[query.access_key[:2]]
+        self.query_one("#consult", Button).disabled = True
+        self.query_one("#result", TextArea).load_text("")
+        self._set_status("#query-status", f"Consultando a SEFAZ-{state}...")
+        self._consult_in_background(query, state)
+
+    @work(thread=True, exclusive=True)
+    def _consult_in_background(self, query: NFCeQuery, state: str) -> None:
+        partial = False
 
         def on_attempt(attempt: int) -> None:
-            _draw(
-                screen,
-                "Consulta em andamento",
-                [f"SEFAZ-{state}: tentativa {attempt}"],
-                "Aguardando o portal estadual...",
+            self.call_from_thread(
+                self._set_status,
+                "#query-status",
+                f"SEFAZ-{state}: tentativa {attempt}...",
             )
 
-        invoice = consult_nfce(query, on_attempt=on_attempt)
-    except ValueError as exc:
-        _message(screen, "Entrada inválida", str(exc))
-        return
-    except Exception:
-        _message(screen, "Falha na consulta", "Não foi possível consultar a NFC-e.")
-        return
-    content = json.dumps(serialize_invoice(invoice), ensure_ascii=False, indent=2)
-    _view(screen, f"Resultado da SEFAZ-{state}", content)
+        def on_partial(_error: Exception) -> None:
+            nonlocal partial
+            partial = True
 
-
-def _states(screen: curses.window) -> None:
-    init_db()
-    while True:
-        settings = list_state_settings()
-        states = sorted(settings)
-        options = [
-            f"{state}  {'ativo' if settings[state] else 'inativo'}" for state in states
-        ]
-        selected = _menu(screen, "Integrações estaduais", options)
-        if selected is None:
-            return
-        state = states[selected]
-        enabled = not settings[state]
-        action = "ativar" if enabled else "desativar"
-        if _confirm(screen, f"Deseja {action} {state}?"):
-            set_state_enabled(state, enabled)
-
-
-def _clients(screen: curses.window) -> None:
-    init_db()
-    clients = list_clients()
-    lines = [
-        f"{client.client_id}: {'ativo' if client.enabled else 'inativo'}, "
-        f"webhook={'configurado' if client.webhook_url else 'ausente'}"
-        for client in clients
-    ]
-    content = "\n".join(lines) if lines else "Nenhum cliente cadastrado."
-    _view(screen, "Clientes", content)
-
-
-def run(screen: curses.window) -> None:
-    try:
-        curses.curs_set(0)
-    except curses.error:
-        pass
-    while True:
-        selected = _menu(
-            screen,
-            "Invoice Service",
-            ["Consultar NFC-e", "Integrações estaduais", "Listar clientes", "Sair"],
-        )
-        if selected is None or selected == 3:
-            return
         try:
-            if selected == 0:
-                _consult(screen)
-            elif selected == 1:
-                _states(screen)
-            else:
-                _clients(screen)
+            invoice = consult_nfce(query, on_attempt=on_attempt, on_partial=on_partial)
+            content = json.dumps(
+                serialize_invoice(invoice), ensure_ascii=False, indent=2
+            )
         except Exception:
-            _message(screen, "Falha", "Não foi possível concluir a operação.")
+            self.call_from_thread(self._finish_consultation, None, state, False)
+            return
+        self.call_from_thread(self._finish_consultation, content, state, partial)
+
+    def _finish_consultation(
+        self, content: str | None, state: str, partial: bool
+    ) -> None:
+        self.query_one("#consult", Button).disabled = False
+        if content is None:
+            self._set_status("#query-status", "Não foi possível consultar a NFC-e.")
+            return
+        self.query_one("#result", TextArea).load_text(content)
+        level = "resumo" if partial else "resultado"
+        self._set_status("#query-status", f"SEFAZ-{state}: {level} disponível.")
 
 
 def launch() -> None:
@@ -218,8 +528,4 @@ def launch() -> None:
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         typer.echo("O TUI precisa de um terminal interativo.", err=True)
         raise typer.Exit(code=2)
-    try:
-        curses.wrapper(run)
-    except curses.error as exc:
-        typer.echo("Não foi possível iniciar o TUI neste terminal.", err=True)
-        raise typer.Exit(code=2) from exc
+    InvoiceApp().run()

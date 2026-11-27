@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 
@@ -51,6 +52,46 @@ def save_webhook(
         client.enabled = True
         session.flush()
         return client
+
+
+def validate_webhook_url(value: str) -> str:
+    """Require an HTTPS endpoint without credentials in the URL."""
+
+    url = value.strip()
+    try:
+        parsed = urlsplit(url)
+        valid = (
+            parsed.scheme == "https"
+            and parsed.hostname is not None
+            and parsed.username is None
+            and parsed.password is None
+            and (parsed.port is None or parsed.port > 0)
+            and not any(character.isspace() for character in url)
+        )
+    except ValueError:
+        valid = False
+    if not valid:
+        raise ValueError("Informe uma URL HTTPS válida, sem credenciais embutidas.")
+    return url
+
+
+def configure_webhook(
+    client_id: int, webhook_url: str, *, rotate_token: bool = False
+) -> tuple[ClientRecord, str | None]:
+    """Save a webhook and generate a token on creation or explicit rotation."""
+
+    url = validate_webhook_url(webhook_url)
+    with SessionLocal.begin() as session:
+        client = session.get(ClientRecord, client_id)
+        if client is None:
+            raise ValueError(f"Cliente não encontrado: {client_id}")
+        token = None
+        if not client.webhook_url or not client.webhook_token or rotate_token:
+            token = secrets.token_urlsafe(32)
+            client.webhook_token = token
+        client.webhook_url = url
+        session.flush()
+        return client, token
 
 
 def create_client() -> tuple[ClientRecord, str]:
@@ -110,6 +151,18 @@ def update_client(
             client.webhook_token = webhook_token
         session.flush()
         return client
+
+
+def clear_webhook(client_id: int) -> bool:
+    """Remove both webhook settings without changing the client's status."""
+
+    with SessionLocal.begin() as session:
+        client = session.get(ClientRecord, client_id)
+        if client is None:
+            return False
+        client.webhook_url = None
+        client.webhook_token = None
+        return True
 
 
 def delete_client(client_id: int) -> bool:

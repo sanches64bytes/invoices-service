@@ -4,13 +4,14 @@ import tempfile
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
-from unittest import TestCase
-from unittest.mock import patch
+from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest.mock import Mock, patch
 
 import typer
+from textual.widgets import Button, Checkbox, DataTable, Input, TabbedContent, TextArea
 
 from cli.commands.nfce import consult, write_invoice
-from cli.tui import _consult, _states, launch
+from cli.tui import ConfirmScreen, InvoiceApp, TokenScreen, WebhookScreen, launch
 
 
 class InvoiceOutputTests(TestCase):
@@ -51,7 +52,7 @@ class InvoiceOutputTests(TestCase):
             self.assertEqual(path.read_text(encoding="utf-8"), '{\n  "ok": true\n}\n')
 
 
-class TerminalInterfaceTests(TestCase):
+class TerminalLaunchTests(TestCase):
     @patch("cli.tui.sys.stdout.isatty", return_value=False)
     @patch("cli.tui.sys.stdin.isatty", return_value=False)
     def test_launch_requires_terminal(self, _stdin, _stdout) -> None:
@@ -59,33 +60,181 @@ class TerminalInterfaceTests(TestCase):
             launch()
         self.assertEqual(raised.exception.exit_code, 2)
 
-    @patch("cli.tui.set_state_enabled")
+
+class TextualInterfaceTests(IsolatedAsyncioTestCase):
+    @patch("cli.tui.list_clients", return_value=[])
     @patch("cli.tui.list_state_settings", return_value={"SP": True})
     @patch("cli.tui.init_db")
-    @patch("cli.tui._confirm", return_value=True)
-    @patch("cli.tui._menu", side_effect=[0, None])
-    def test_state_toggle_requires_confirmation(
-        self, _menu, _confirm, _init, _settings, update
-    ) -> None:
-        _states(SimpleNamespace())
-        update.assert_called_once_with("SP", False)
-
-    @patch("cli.tui._view")
-    @patch("cli.tui.serialize_invoice", return_value={"ok": True})
-    @patch("cli.tui.consult_nfce")
     @patch("cli.tui.NFCeQuery.from_values")
-    @patch("cli.tui.init_db")
-    @patch("cli.tui._confirm", return_value=False)
-    @patch("cli.tui._prompt", side_effect=["43" + "0" * 42, ""])
-    def test_consultation_uses_shared_service(
-        self, _prompt, _confirm, _init, query, collect, _serialize, view
+    async def test_state_confirmation_and_consultation_form(
+        self, query, _init, _settings, _clients
     ) -> None:
         query.return_value = SimpleNamespace(access_key="43" + "0" * 42)
-        screen = SimpleNamespace()
+        app = InvoiceApp()
+        with patch("cli.tui.set_state_enabled") as update:
+            async with app.run_test() as pilot:
+                app.query_one(TabbedContent).active = "states-tab"
+                await pilot.pause()
+                app.query_one("#toggle-state", Button).press()
+                await pilot.pause()
+                update.assert_not_called()
+                self.assertIsInstance(app.screen, ConfirmScreen)
+                app.screen.query_one("#confirm", Button).press()
+                await pilot.pause()
+                update.assert_called_once_with("SP", False)
+                app.query_one(TabbedContent).active = "consult-tab"
+                await pilot.pause()
+                access_input = app.query_one("#access-key", Input)
+                access_input.value = query.return_value.access_key
+                with patch.object(app, "_consult_in_background") as worker:
+                    app.query_one("#consult", Button).press()
+                    await pilot.pause()
+                    worker.assert_called_once_with(query.return_value, "RS")
+                self.assertTrue(app.query_one("#consult", Button).disabled)
+                app._finish_consultation('{"ok": true}', "RS", False)
+                self.assertIn('"ok": true', app.query_one("#result", TextArea).text)
+                self.assertFalse(app.query_one("#consult", Button).disabled)
+                self.assertEqual(app.query_one("#states", DataTable).row_count, 1)
 
-        _consult(screen)
+    @patch("cli.tui.list_state_settings", return_value={"SP": True})
+    @patch("cli.tui.init_db")
+    async def test_client_management(self, _init, _settings) -> None:
+        client = SimpleNamespace(
+            client_id=7,
+            enabled=True,
+            webhook_url=None,
+            webhook_token=None,
+        )
+        app = InvoiceApp()
+        with (
+            patch("cli.tui.list_clients", return_value=[client]),
+            patch(
+                "cli.tui.create_client", return_value=(client, "new-auth-token")
+            ) as create,
+            patch("cli.tui.update_client", return_value=client) as update,
+            patch(
+                "cli.tui.configure_webhook",
+                return_value=(client, "new-webhook-token"),
+            ) as configure,
+            patch("cli.tui.clear_webhook", return_value=True) as clear,
+            patch(
+                "cli.tui.rotate_auth_token", return_value=(client, "rotated-token")
+            ) as rotate,
+            patch("cli.tui.delete_client", return_value=True) as delete,
+        ):
+            async with app.run_test() as pilot:
+                app.query_one(TabbedContent).active = "clients-tab"
+                await pilot.pause()
+
+                app.query_one("#create-client", Button).press()
+                await pilot.pause()
+                create.assert_called_once()
+                self.assertIsInstance(app.screen, TokenScreen)
+                self.assertEqual(
+                    app.screen.query_one("#token-value", TextArea).text,
+                    "new-auth-token",
+                )
+                app.screen.query_one("#close-token", Button).press()
+                await pilot.pause()
+
+                app.query_one("#toggle-client", Button).press()
+                await pilot.pause()
+                update.assert_not_called()
+                app.screen.query_one("#confirm", Button).press()
+                await pilot.pause()
+                update.assert_called_with(7, enabled=False)
+
+                app.query_one("#edit-webhook", Button).press()
+                await pilot.pause()
+                self.assertIsInstance(app.screen, WebhookScreen)
+                webhook_url = app.screen.query_one("#webhook-url", Input)
+                webhook_url.value = "https://example.test/hook"
+                app.screen.query_one("#save-webhook", Button).press()
+                await pilot.pause()
+                configure.assert_called_once_with(
+                    7, "https://example.test/hook", rotate_token=False
+                )
+                self.assertIsInstance(app.screen, TokenScreen)
+                self.assertEqual(
+                    app.screen.query_one("#token-value", TextArea).text,
+                    "new-webhook-token",
+                )
+                app.screen.query_one("#close-token", Button).press()
+                await pilot.pause()
+
+                client.webhook_url = "https://example.test/hook"
+                client.webhook_token = "stored-webhook-token"
+                app._refresh_clients()
+                app.query_one("#clear-webhook", Button).press()
+                await pilot.pause()
+                clear.assert_not_called()
+                app.screen.query_one("#confirm", Button).press()
+                await pilot.pause()
+                clear.assert_called_once_with(7)
+
+                app.query_one("#rotate-token", Button).press()
+                await pilot.pause()
+                rotate.assert_not_called()
+                app.screen.query_one("#confirm", Button).press()
+                await pilot.pause()
+                rotate.assert_called_once_with(7)
+                self.assertIsInstance(app.screen, TokenScreen)
+                app.screen.query_one("#close-token", Button).press()
+                await pilot.pause()
+
+                app.query_one("#delete-client", Button).press()
+                await pilot.pause()
+                delete.assert_not_called()
+                app.screen.query_one("#confirm", Button).press()
+                await pilot.pause()
+                delete.assert_called_once_with(7)
+
+    @patch("cli.tui.list_clients", return_value=[])
+    @patch("cli.tui.list_state_settings", return_value={})
+    @patch("cli.tui.init_db")
+    async def test_webhook_editor_validates_url_and_keeps_existing_token(
+        self, _init, _settings, _clients
+    ) -> None:
+        app = InvoiceApp()
+        results = []
+        async with app.run_test() as pilot:
+            app.push_screen(
+                WebhookScreen("https://example.test/old", has_token=True),
+                results.append,
+            )
+            await pilot.pause()
+            screen = app.screen
+            self.assertFalse(screen.query_one("#rotate-webhook-token", Checkbox).value)
+            screen.query_one("#webhook-url", Input).value = "http://example.test/hook"
+            screen.query_one("#save-webhook", Button).press()
+            await pilot.pause()
+            self.assertIsInstance(app.screen, WebhookScreen)
+            screen.query_one("#webhook-url", Input).value = "https://example.test/new"
+            screen.query_one("#save-webhook", Button).press()
+            await pilot.pause()
+            self.assertEqual(results, [("https://example.test/new", False)])
+
+            app.push_screen(
+                WebhookScreen("https://example.test/new", has_token=True),
+                results.append,
+            )
+            await pilot.pause()
+            app.screen.query_one("#rotate-webhook-token", Checkbox).value = True
+            app.screen.query_one("#save-webhook", Button).press()
+            await pilot.pause()
+            self.assertEqual(results[-1], ("https://example.test/new", True))
+
+
+class BackgroundConsultationTests(TestCase):
+    @patch("cli.tui.serialize_invoice", return_value={"ok": True})
+    @patch("cli.tui.consult_nfce")
+    def test_worker_uses_shared_service(self, collect, _serialize) -> None:
+        query = SimpleNamespace(access_key="43" + "0" * 42)
+        app = Mock()
+
+        InvoiceApp._consult_in_background.__wrapped__(app, query, "RS")
 
         collect.assert_called_once()
-        self.assertIs(collect.call_args.args[0], query.return_value)
-        self.assertEqual(view.call_args.args[0], screen)
-        self.assertIn('"ok": true', view.call_args.args[2])
+        self.assertIs(collect.call_args.args[0], query)
+        app.call_from_thread.assert_called_once()
+        self.assertIn('"ok": true', app.call_from_thread.call_args.args[1])

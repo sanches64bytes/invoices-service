@@ -111,13 +111,18 @@ de dados.
 .venv/bin/python main.py tui
 ```
 
-O TUI exige um terminal interativo. Use as setas ou `j`/`k` para navegar,
-`Enter` para escolher e `q` ou `Esc` para voltar. Ele permite consultar NFC-e
-por chave ou QR Code, acompanhar as tentativas e percorrer o JSON de resultado.
-Também permite ver e ativar/desativar integrações estaduais, com confirmação,
-e listar clientes sem exibir tokens. A consulta é síncrona e pode ficar
-aguardando o portal estadual; para proxies e saída em arquivo, use o comando
-`nfce consult`.
+O TUI usa Textual e exige um terminal interativo. Navegue pelas abas com o
+mouse ou teclado, use `Tab` para avançar entre campos e botões, `F5` para
+atualizar a tabela visível e `Ctrl+Q` para sair. Ele permite consultar NFC-e
+por chave ou QR Code, acompanhar tentativas e percorrer o JSON de resultado.
+Também permite ver e ativar/desativar integrações estaduais e gerenciar
+clientes: criar, ativar/desativar, configurar ou remover webhook, renovar token
+e excluir. Ações que invalidam credenciais ou removem dados pedem confirmação.
+Novos tokens de autenticação ou webhook são exibidos somente após a criação ou
+renovação; tokens já configurados nunca são mostrados. Ao editar apenas a URL
+do webhook, o token é mantido. A consulta roda em segundo
+plano para manter a interface responsiva. Para proxies e saída em arquivo, use
+o comando `nfce consult`.
 
 ## Clientes e webhook
 
@@ -127,17 +132,22 @@ Registre o token que será usado no header `Authorization`:
 .venv/bin/python main.py config client create
 ```
 
-Configure o webhook do mesmo cliente com um segundo token:
+Configure o webhook do mesmo cliente; o serviço gera o token automaticamente e
+o exibe uma única vez:
 
 ```bash
 .venv/bin/python main.py config client webhook \
   --client-id 1 \
-  --url "https://cliente.example/webhooks/invoices" \
-  --webhook-token "TOKEN_DO_WEBHOOK"
+  --url "https://cliente.example/webhooks/invoices"
 ```
 
 O token de autenticação nunca é enviado ao webhook. O serviço usa o token
 separado no header `X-Invoice-Service-Webhook-Token`.
+
+Para editar somente a URL, repita o comando com a nova URL: o token existente
+será preservado. Para gerar um novo token de webhook, inclua `--rotate-token`.
+A opção legada `--webhook-token` continua disponível para integrações que
+precisam fornecer um token próprio.
 
 Comandos adicionais de gerenciamento:
 
@@ -146,9 +156,15 @@ Comandos adicionais de gerenciamento:
 .venv/bin/python main.py config client show 1
 .venv/bin/python main.py config client update 1 --disabled
 .venv/bin/python main.py config client rotate-token 1
+.venv/bin/python main.py config client clear-webhook 1
 .venv/bin/python main.py config client delete 1 --yes
 ```
 
 `rotate-token` invalida imediatamente o token anterior, gera um novo token
 aleatório e exibe o valor bruto somente nessa execução. O token não é
 recuperável depois, pois o banco armazena apenas o hash.
+
+No TUI, a edição do webhook exige uma URL HTTPS sem credenciais embutidas.
+Um token é gerado automaticamente ao criar o webhook. Para renovar o token,
+marque "Gerar novo token do webhook" na edição. A remoção apaga URL e token
+sem alterar o estado ativo/inativo do cliente.

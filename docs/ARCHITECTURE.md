@@ -41,8 +41,11 @@ O CLI chama os mesmos serviços usados pela API, sem duplicar regras de
 normalização ou seleção de estado. Isso permite trocar a interface sem
 alterar os repositórios.
 
-O comando `tui` oferece navegação em tela cheia para consultas e operações
-locais. Ele usa os mesmos serviços e a mesma persistência dos comandos Typer.
+O comando `tui` usa Textual para navegação em tela cheia. A consulta roda em
+uma worker thread e usa os mesmos serviços e a mesma persistência dos comandos
+Typer. O gerenciador de clientes reutiliza as funções de `persistence.clients`
+e mostra novos tokens de autenticação ou webhook somente na criação ou
+renovação.
 
 ### `services/`
 

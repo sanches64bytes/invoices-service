@@ -17,6 +17,7 @@ from .pr import collect as collect_pr
 from .proxy import ProxyConfig
 from .rj import collect as collect_rj
 from .ro import collect as collect_ro
+from .rr import collect as collect_rr
 from .sp import ParsedNFe, collect
 from .support import state_for_access_key
 
@@ -59,6 +60,8 @@ class NFCeRepositoryFactory:
             return _PRRepository(proxies)
         if state_code == "11":
             return _RORepository(proxies)
+        if state_code == "14":
+            return _RRRepository(proxies)
         if state_code == "16":
             return _APRepository(proxies)
         if state_code == "12":
@@ -255,6 +258,27 @@ class _RORepository:
         on_attempt: Callable[[int], None] | None = None,
     ) -> ParsedNFe:
         return collect_ro(
+            access_key,
+            qr_code,
+            fallback=fallback,
+            proxies=proxies or self._proxies,
+            on_attempt=on_attempt,
+        )
+
+
+class _RRRepository:
+    def __init__(self, proxies: tuple[ProxyConfig, ...] = ()) -> None:
+        self._proxies = proxies
+
+    def collect(
+        self,
+        access_key: str,
+        qr_code: str | None = None,
+        fallback: bool = False,
+        proxies: tuple[ProxyConfig, ...] = (),
+        on_attempt: Callable[[int], None] | None = None,
+    ) -> ParsedNFe:
+        return collect_rr(
             access_key,
             qr_code,
             fallback=fallback,

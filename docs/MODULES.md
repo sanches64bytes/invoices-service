@@ -31,7 +31,8 @@ resumido.
 | PA | `15` | somente QR Code | resumida | QR retorna a DANFE resumida; chave manual usa Turnstile |
 | PE | `26` | somente QR Code | detalhada | QR retorna XML nfeProc completo; chave manual usa reCAPTCHA |
 | PR | `41` | chave e QR Code | resumida | QR retorna DANFE resumida; chave usa CAPTCHA de imagem |
-| RO | `11` | chave e QR Code | detalhada | Portal público SEFIN-RO; ambos os fluxos retornam HTML detalhado |
+| RO | `11` | chave e QR Code | detalhada | Portal público SEFIN-RO; CAPTCHA de imagem, OCR e consulta detalhada |
+| RR | `14` | chave e QR Code | detalhada | Portal GeneXus; QR direto e chave com CAPTCHA de imagem |
 
 As capacidades publicadas pela API são a fonte operacional para verificar
 suporte disponível:

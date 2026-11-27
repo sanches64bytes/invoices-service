@@ -1,7 +1,7 @@
 # API v1
 
 Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
-serviço é `v0.1.32`.
+serviço é `v0.1.33`.
 
 ## Execução
 
@@ -23,6 +23,18 @@ Documentação interativa:
 | `GET` | `/v1/nfces/capabilities` | Consultar módulos, UFs e versões suportadas |
 | `POST` | `/v1/nfces/consultations` | Enfileirar uma consulta |
 | `GET` | `/v1/nfces/consultations/{task_id}` | Consultar o status por polling |
+
+### `GET /health`
+
+Além do status de disponibilidade, retorna métricas das consultas finalizadas
+nos últimos sete dias. Consultas pendentes ou em processamento não entram na
+taxa de sucesso.
+
+- `success_rate`: percentual geral de consultas concluídas com sucesso;
+- `failing_states`: UFs que tiveram ao menos uma falha no período;
+- `states`: totais e taxa por UF;
+- `last_7_days`: série diária pronta para gráficos, incluindo dias sem
+  consultas.
 
 ## Autenticação e propriedade
 
@@ -238,7 +250,7 @@ Campos de acompanhamento:
 | --- | --- | --- |
 | `schema_version` | `string` | Versão do schema da resposta |
 | `task_id` | `string` | Identificador da tarefa Celery |
-| `state` | `string` ou `null` | UF da chave (`AM`, `RJ` ou `SP`) |
+| `state` | `string` ou `null` | UF da chave consultada |
 | `response_type` | `summary`, `detailed` ou `null` | Nível dos dados fiscais |
 | `attempts` | `integer` | Tentativas de extração executadas |
 | `submitted_at` | `string` ou `null` | Entrada na fila, em UTC |
@@ -255,9 +267,37 @@ Resposta de `GET /health`:
 {
   "schema_version": "1.0",
   "status": "ok",
-  "service": "invoice-service"
+  "service": "invoice-service",
+  "generated_at": "2026-11-27T18:28:24+00:00",
+  "period_days": 7,
+  "total_consultations": 28,
+  "successful_consultations": 10,
+  "failed_consultations": 18,
+  "success_rate": 35.71,
+  "failing_states": ["AL", "BA"],
+  "states": [
+    {
+      "state": "AL",
+      "total": 5,
+      "successful": 0,
+      "failed": 5,
+      "success_rate": 0.0
+    }
+  ],
+  "last_7_days": [
+    {
+      "date": "2026-11-27",
+      "total": 7,
+      "successful": 4,
+      "failed": 3,
+      "success_rate": 57.14
+    }
+  ]
 }
 ```
+
+Quando não houver consultas em um estado ou dia, a taxa correspondente será
+`null`. Consultas pendentes e em processamento não são contabilizadas.
 
 ## Códigos HTTP
 

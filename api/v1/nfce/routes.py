@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
-from typing import Annotated, Any
+from base64 import urlsafe_b64decode, urlsafe_b64encode
+from datetime import UTC, date, datetime
+from typing import Annotated, Any, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from persistence.consultations import create_consultation as persist_consultation
-from persistence.consultations import get_consultation
+from persistence.consultations import get_consultation, list_consultations
 from persistence.models import ClientRecord
 from persistence.settings import get_state_enabled
 from repositories.nfces.support import supported_states
@@ -18,6 +19,8 @@ from services.tasks import consult_nfce_task
 from .dependencies import get_authenticated_client
 from .schemas import (
     CapabilitiesResponse,
+    ConsultationListItem,
+    ConsultationListResponse,
     ConsultationQueuedResponse,
     ConsultationRequest,
     ConsultationStatusResponse,
@@ -26,6 +29,56 @@ from .schemas import (
 )
 
 router = APIRouter(prefix="/nfces", tags=["NFC-e"])
+
+RawConsultationStatus = Literal["PENDING", "STARTED", "RETRY", "SUCCESS", "FAILURE"]
+NormalizedConsultationStatus = Literal[
+    "queued", "processing", "retrying", "completed", "failed"
+]
+
+
+def _encode_cursor(record: Any) -> str:
+    value = json.dumps(
+        {"created_at": record.created_at.isoformat(), "task_id": record.task_id},
+        separators=(",", ":"),
+    ).encode()
+    return urlsafe_b64encode(value).decode().rstrip("=")
+
+
+def _decode_cursor(cursor: str) -> tuple[datetime, str]:
+    try:
+        padding = "=" * (-len(cursor) % 4)
+        value = json.loads(urlsafe_b64decode(cursor + padding))
+        created_at = datetime.fromisoformat(value["created_at"])
+        task_id = value["task_id"]
+        if created_at.tzinfo is not None or not isinstance(task_id, str):
+            raise ValueError
+        return created_at, task_id
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cursor de paginação inválido.",
+        ) from exc
+
+
+def _consultation_response(record: Any) -> dict[str, Any]:
+    response: dict[str, Any] = {
+        "task_id": record.task_id,
+        "status": record.status,
+        "state": record.state,
+        "response_status": record.response_status,
+        "response_type": record.response_type,
+        "attempts": record.attempts,
+        "submitted_at": record.submitted_at,
+        "started_at": record.started_at,
+        "finished_at": record.finished_at,
+    }
+    if record.result_json:
+        response["result"] = json.loads(record.result_json)
+    if record.error_type:
+        error = {"type": record.error_type, "message": record.error_message or ""}
+        response["detail_error" if record.status == "SUCCESS" else "error"] = error
+    return response
+
 
 STATE_INPUT_CAPABILITIES = {
     # key-only, qr-only, both, qr response, fallback, qr validation-only,
@@ -139,6 +192,57 @@ def create_consultation(
 
 
 @router.get(
+    "/consultations",
+    response_model=ConsultationListResponse,
+    summary="Listar tarefas de consulta",
+    description=(
+        "Lista somente as tarefas do cliente autenticado, da mais recente "
+        "para a mais antiga, usando paginação por cursor."
+    ),
+)
+def list_client_consultations(
+    client: Annotated[ClientRecord, Depends(get_authenticated_client)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    cursor: str | None = None,
+    state: Annotated[str | None, Query(min_length=2, max_length=2)] = None,
+    raw_status: Annotated[RawConsultationStatus | None, Query(alias="status")] = None,
+    response_status: NormalizedConsultationStatus | None = None,
+    created_from: date | None = None,
+    created_to: date | None = None,
+) -> ConsultationListResponse:
+    """Return the authenticated client's consultations with optional filters."""
+
+    if created_from and created_to and created_from > created_to:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="created_from não pode ser posterior a created_to.",
+        )
+    cursor_created_at = cursor_task_id = None
+    if cursor:
+        cursor_created_at, cursor_task_id = _decode_cursor(cursor)
+    records = list_consultations(
+        client_id=client.client_id,
+        limit=limit + 1,
+        cursor_created_at=cursor_created_at,
+        cursor_task_id=cursor_task_id,
+        state=state.upper() if state else None,
+        status=raw_status,
+        response_status=response_status,
+        created_from=created_from,
+        created_to=created_to,
+    )
+    has_more = len(records) > limit
+    page = records[:limit]
+    return ConsultationListResponse(
+        items=[
+            ConsultationListItem(**_consultation_response(record)) for record in page
+        ],
+        next_cursor=_encode_cursor(page[-1]) if has_more and page else None,
+        has_more=has_more,
+    )
+
+
+@router.get(
     "/consultations/{task_id}",
     response_model=ConsultationStatusResponse,
     summary="Consultar status da tarefa",
@@ -160,23 +264,4 @@ def consultation_status(
             detail="Consulta não encontrada para este cliente.",
         )
 
-    response: dict[str, Any] = {
-        "task_id": task_id,
-        "status": record.status,
-        "state": record.state,
-        "response_status": record.response_status,
-        "response_type": record.response_type,
-        "attempts": record.attempts,
-        "submitted_at": record.submitted_at,
-        "started_at": record.started_at,
-        "finished_at": record.finished_at,
-    }
-    if record.result_json:
-        response["result"] = json.loads(record.result_json)
-    if record.error_type:
-        error = {
-            "type": record.error_type,
-            "message": record.error_message or "",
-        }
-        response["detail_error" if record.status == "SUCCESS" else "error"] = error
-    return ConsultationStatusResponse(**response)
+    return ConsultationStatusResponse(**_consultation_response(record))

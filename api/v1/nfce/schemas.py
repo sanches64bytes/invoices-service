@@ -197,3 +197,24 @@ class ConsultationStatusResponse(BaseModel):
             "successfully returned."
         ),
     )
+
+
+class ConsultationListItem(ConsultationStatusResponse):
+    """One consultation returned by the client task listing."""
+
+
+class ConsultationListResponse(BaseModel):
+    """Cursor-paginated consultations owned by the authenticated client."""
+
+    schema_version: str = Field(
+        default=SCHEMA_VERSION,
+        description="Version of this API response schema.",
+    )
+    items: list[ConsultationListItem] = Field(
+        description="Consultations ordered from newest to oldest."
+    )
+    next_cursor: str | None = Field(
+        default=None,
+        description="Opaque cursor for the next page, or null on the last page.",
+    )
+    has_more: bool = Field(description="Whether another page is available.")

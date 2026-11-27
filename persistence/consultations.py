@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Mapping
+from datetime import date, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 
 from .database import SessionLocal
 from .models import ConsultationRecord
@@ -82,6 +83,54 @@ def get_consultation(
         if client_id is not None:
             query = query.where(ConsultationRecord.client_id == client_id)
         return session.scalar(query)
+
+
+def list_consultations(
+    *,
+    client_id: int,
+    limit: int,
+    cursor_created_at: datetime | None = None,
+    cursor_task_id: str | None = None,
+    state: str | None = None,
+    status: str | None = None,
+    response_status: str | None = None,
+    created_from: date | None = None,
+    created_to: date | None = None,
+) -> list[ConsultationRecord]:
+    """List one client's consultations in descending creation order."""
+
+    query = select(ConsultationRecord).where(ConsultationRecord.client_id == client_id)
+    if cursor_created_at is not None and cursor_task_id is not None:
+        query = query.where(
+            or_(
+                ConsultationRecord.created_at < cursor_created_at,
+                and_(
+                    ConsultationRecord.created_at == cursor_created_at,
+                    ConsultationRecord.task_id < cursor_task_id,
+                ),
+            )
+        )
+    if state:
+        query = query.where(ConsultationRecord.state == state)
+    if status:
+        query = query.where(ConsultationRecord.status == status)
+    if response_status:
+        query = query.where(ConsultationRecord.response_status == response_status)
+    if created_from:
+        query = query.where(
+            ConsultationRecord.created_at
+            >= datetime.combine(created_from, datetime.min.time())
+        )
+    if created_to:
+        query = query.where(
+            ConsultationRecord.created_at
+            < datetime.combine(created_to + timedelta(days=1), datetime.min.time())
+        )
+    query = query.order_by(
+        ConsultationRecord.created_at.desc(), ConsultationRecord.task_id.desc()
+    ).limit(limit)
+    with SessionLocal() as session:
+        return list(session.scalars(query).all())
 
 
 def safe_update(task_id: str, values: Mapping[str, object]) -> None:

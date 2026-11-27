@@ -1,7 +1,7 @@
 # API v1
 
 Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
-serviço é `v0.1.33`.
+serviço é `v0.1.34`.
 
 ## Execução
 
@@ -22,7 +22,45 @@ Documentação interativa:
 | `GET` | `/health` | Verificar a saúde da API |
 | `GET` | `/v1/nfces/capabilities` | Consultar módulos, UFs e versões suportadas |
 | `POST` | `/v1/nfces/consultations` | Enfileirar uma consulta |
+| `GET` | `/v1/nfces/consultations` | Listar tarefas do cliente com filtros e cursor |
 | `GET` | `/v1/nfces/consultations/{task_id}` | Consultar o status por polling |
+
+### `GET /v1/nfces/consultations`
+
+Lista somente as tarefas pertencentes ao cliente autenticado, ordenadas por
+data de criação decrescente. O cursor retornado em `next_cursor` é opaco e
+deve ser enviado sem alteração na próxima requisição.
+
+Parâmetros opcionais:
+
+- `limit`: quantidade por página, de 1 a 100; padrão `20`;
+- `cursor`: cursor da próxima página;
+- `state`: UF, como `SP`, `RJ` ou `TO`;
+- `status`: `PENDING`, `STARTED`, `RETRY`, `SUCCESS` ou `FAILURE`;
+- `response_status`: `queued`, `processing`, `retrying`, `completed` ou
+  `failed`;
+- `created_from` e `created_to`: intervalo inclusivo no formato `YYYY-MM-DD`.
+
+Exemplo:
+
+```text
+GET /v1/nfces/consultations?limit=20&state=SP&status=SUCCESS
+```
+
+Resposta:
+
+```json
+{
+  "schema_version": "1.0",
+  "items": [],
+  "next_cursor": "eyJjcmVhdGVkX2F0Ijoi...",
+  "has_more": true
+}
+```
+
+Os itens possuem os mesmos campos da resposta de polling. O resultado fiscal
+pode estar presente em tarefas concluídas com sucesso; dados de chave e QR
+Code não são expostos na listagem.
 
 ### `GET /health`
 

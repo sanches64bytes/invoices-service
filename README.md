@@ -8,10 +8,8 @@ Atualmente, o desenvolvimento está concentrado no módulo de consulta de NFC-e 
 
 ## Módulo de NFC-e
 
-Os repositórios implementados são os da SEFAZ do Acre, em
-`repositories/nfces/ac`, de Alagoas, em `repositories/nfces/al`, do Amazonas,
-em `repositories/nfces/am`, do Amapá, em `repositories/nfces/ap`, de São Paulo,
-em `repositories/nfces/sp`, e do Rio de Janeiro, em `repositories/nfces/rj`.
+Há repositórios para AC, AL, AM, AP, BA, CE, GO, MS, PA, PE, PR, RJ, RO, RR,
+RS, SP e TO, cada um em `repositories/nfces/<uf>`.
 A entrada pública é `NFCeRepositoryFactory`, que valida a chave de acesso,
 seleciona a UF e retorna o documento normalizado como `ParsedNFe`.
 
@@ -57,6 +55,9 @@ O cliente usa `trust_env=False`, portanto variáveis `HTTP_PROXY` e
 - [Módulos fiscais](docs/MODULES.md)
 - [CLI](docs/CLI.md)
 - [Deploy e infraestrutura](docs/DEPLOY.md)
+
+Para abrir a interface interativa no terminal, execute
+`.venv/bin/python main.py tui`.
 
 Cada unidade federativa possui sua própria infraestrutura de disponibilização e consulta de NFC-e, apresentando particularidades na estrutura, apresentação e acesso aos dados fiscais.
 

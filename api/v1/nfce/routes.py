@@ -9,7 +9,11 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from persistence.consultations import create_consultation as persist_consultation
-from persistence.consultations import get_consultation, list_consultations
+from persistence.consultations import (
+    fail_consultation,
+    get_consultation,
+    list_consultations,
+)
 from persistence.models import ClientRecord
 from persistence.settings import get_state_enabled
 from repositories.nfces.support import supported_states
@@ -29,6 +33,11 @@ from .schemas import (
 )
 
 router = APIRouter(prefix="/nfces", tags=["NFC-e"])
+
+
+class QueuePublicationError(Exception):
+    """The consultation could not be published to the task queue."""
+
 
 RawConsultationStatus = Literal["PENDING", "STARTED", "RETRY", "SUCCESS", "FAILURE"]
 NormalizedConsultationStatus = Literal[
@@ -171,6 +180,13 @@ def create_consultation(
             state=state,
             submitted_at=submitted_at,
         )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="O registro da consulta está indisponível.",
+        ) from exc
+
+    try:
         task = consult_nfce_task.apply_async(
             args=(payload.access_key, payload.qr_code),
             kwargs={"client_id": client.client_id},
@@ -178,6 +194,11 @@ def create_consultation(
             task_id=task_id,
         )
     except Exception as exc:
+        fail_consultation(
+            task_id,
+            {"finished_at": datetime.now(UTC).isoformat()},
+            QueuePublicationError("A fila de consultas está indisponível."),
+        )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="A fila de consultas está indisponível.",

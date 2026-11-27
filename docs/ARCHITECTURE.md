@@ -12,20 +12,11 @@ interfaces reutilizam o mesmo caso de uso em `services/nfce.py`.
 main.py
 ├── api/                  HTTP/FastAPI
 │   └── v1/nfce/          rotas, schemas e dependências
-├── cli/                  Typer e comandos de terminal
+├── cli/                  Typer, comandos e TUI local
 ├── services/             casos de uso e tarefas Celery
 ├── repositories/         integrações externas por UF
 │   └── nfces/
-│       ├── ba/
-│       ├── ce/
-│       ├── am/
-│       ├── go/
-│       ├── ms/
-│       ├── pa/
-│       ├── pe/
-│       ├── pr/
-│       ├── rj/
-│       └── sp/
+│       └── <UF>/        cliente, parser e erros de cada estado
 ├── persistence/          SQLAlchemy, modelos e repositório de consultas
 └── config/               Settings e configuração da fila
 ```
@@ -49,6 +40,9 @@ enfileira a tarefa e disponibiliza polling. A versão atual é montada em
 O CLI chama os mesmos serviços usados pela API, sem duplicar regras de
 normalização ou seleção de estado. Isso permite trocar a interface sem
 alterar os repositórios.
+
+O comando `tui` oferece navegação em tela cheia para consultas e operações
+locais. Ele usa os mesmos serviços e a mesma persistência dos comandos Typer.
 
 ### `services/`
 
@@ -80,6 +74,10 @@ Cada UF implementa o mesmo contrato `NFCeRepository.collect`. A fábrica
 | `15` | PA | `repositories/nfces/pa` |
 | `26` | PE | `repositories/nfces/pe` |
 | `41` | PR | `repositories/nfces/pr` |
+| `11` | RO | `repositories/nfces/ro` |
+| `14` | RR | `repositories/nfces/rr` |
+| `43` | RS | `repositories/nfces/rs` |
+| `17` | TO | `repositories/nfces/to` |
 | `33` | RJ | `repositories/nfces/rj` |
 | `35` | SP | `repositories/nfces/sp` |
 
@@ -120,6 +118,10 @@ O Redis é usado como broker e backend de resultados. O SQLAlchemy persiste o
 controle das consultas e permite trocar SQLite por PostgreSQL usando apenas
 `DATABASE_URL`. O polling usa o registro persistido como fonte de verdade e
 não consulta tarefas sem vínculo com o cliente autenticado.
+
+Se a publicação no broker falhar, o registro já criado é marcado como falha e
+a API retorna HTTP `503`. O worker registra falhas de validação ocorridas
+depois do enfileiramento, inclusive se a UF for desativada nesse intervalo.
 
 As flags de estado são persistidas na tabela `settings`. Por exemplo, o
 registro `nfce.ap.enabled` marca o Amapá como `enabled: false` nas capacidades

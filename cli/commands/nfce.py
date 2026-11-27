@@ -1,14 +1,26 @@
 from __future__ import annotations
 
 import json
+import os
+from pathlib import Path
 from typing import Annotated
 
 import typer
 
 from repositories.nfces.proxy import ProxyConfig
+from repositories.nfces.support import STATE_BY_CODE
 from services.nfce import NFCeQuery, consult_nfce, serialize_invoice
 
 app = typer.Typer(help="Consulta e normaliza NFC-e.")
+
+
+def write_invoice(path: Path, content: str) -> None:
+    """Create a private result file without replacing an existing file."""
+
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+        output.write(content)
+        output.write("\n")
 
 
 @app.command("consult")
@@ -47,6 +59,10 @@ def consult(
             help="Proxy HTTP/HTTPS; pode ser repetido para criar um pool.",
         ),
     ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="Salva o JSON em arquivo privado novo."),
+    ] = None,
 ) -> None:
     """Consulta uma NFC-e no portal da SEFAZ correspondente."""
 
@@ -59,22 +75,7 @@ def consult(
             proxies=proxies,
         )
         state = query.access_key[:2]
-        state_names = {
-            "12": "AC",
-            "13": "AM",
-            "16": "AP",
-            "27": "AL",
-            "29": "BA",
-            "23": "CE",
-            "52": "GO",
-            "50": "MS",
-            "15": "PA",
-            "26": "PE",
-            "41": "PR",
-            "33": "RJ",
-            "35": "SP",
-        }
-        state_name = state_names.get(state, state)
+        state_name = STATE_BY_CODE.get(state, state)
         typer.echo(
             f"Consulta iniciada para a NFC-e de {state_name}. "
             "O portal externo pode levar alguns segundos...",
@@ -105,10 +106,20 @@ def consult(
         typer.echo(f"{type(exc).__name__}: {exc}", err=True)
         raise typer.Exit(code=1) from exc
 
-    typer.echo(
-        json.dumps(
-            serialize_invoice(invoice),
-            ensure_ascii=False,
-            indent=None if compact else 2,
-        )
+    result = json.dumps(
+        serialize_invoice(invoice),
+        ensure_ascii=False,
+        indent=None if compact else 2,
     )
+    if output is not None:
+        try:
+            write_invoice(output, result)
+        except FileExistsError as exc:
+            typer.echo("O arquivo de saída já existe.", err=True)
+            raise typer.Exit(code=1) from exc
+        except OSError as exc:
+            typer.echo("Não foi possível salvar o resultado.", err=True)
+            raise typer.Exit(code=1) from exc
+        typer.echo(f"Resultado salvo em {output}.", err=True)
+    else:
+        typer.echo(result)

@@ -8,6 +8,7 @@ O CLI é construído com Typer e iniciado pelo `main.py`.
 .venv/bin/python main.py --help
 .venv/bin/python main.py nfce --help
 .venv/bin/python main.py nfce consult --help
+.venv/bin/python main.py tui --help
 ```
 
 ## Consulta por chave
@@ -54,6 +55,16 @@ Quando a chave também é informada, os dois valores precisam corresponder:
 | `--fallback` | Habilita o modo de fallback definido pelo repositório |
 | `--compact` | Imprime o JSON em uma única linha |
 | `--proxy URL` | Proxy HTTP/HTTPS; pode ser repetido |
+| `--output ARQUIVO` | Salva o JSON em arquivo novo com permissão `0600`, sem escrevê-lo no stdout |
+
+Para salvar o resultado diretamente, sem substituir um arquivo existente:
+
+```bash
+.venv/bin/python main.py nfce consult 3526... --output invoice.json
+```
+
+Se o arquivo já existir ou não puder ser criado, o comando termina com código
+`1` e preserva o arquivo existente.
 
 ## Proxies
 
@@ -90,8 +101,23 @@ As configurações ficam na tabela `settings` e podem ser alteradas pelo CLI:
 .venv/bin/python main.py config state disable AP
 ```
 
-Os estados disponíveis são `BA`, `CE`, `AC`, `AL`, `AM`, `AP`, `GO`, `MS`, `PA`, `PE`, `PR`, `RJ` e `SP`. A
-alteração é persistida no banco de dados.
+Os estados disponíveis são `AC`, `AL`, `AM`, `AP`, `BA`, `CE`, `GO`, `MS`, `PA`,
+`PE`, `PR`, `RJ`, `RO`, `RR`, `RS`, `SP` e `TO`. A alteração é persistida no banco
+de dados.
+
+## Interface interativa
+
+```bash
+.venv/bin/python main.py tui
+```
+
+O TUI exige um terminal interativo. Use as setas ou `j`/`k` para navegar,
+`Enter` para escolher e `q` ou `Esc` para voltar. Ele permite consultar NFC-e
+por chave ou QR Code, acompanhar as tentativas e percorrer o JSON de resultado.
+Também permite ver e ativar/desativar integrações estaduais, com confirmação,
+e listar clientes sem exibir tokens. A consulta é síncrona e pode ficar
+aguardando o portal estadual; para proxies e saída em arquivo, use o comando
+`nfce consult`.
 
 ## Clientes e webhook
 

@@ -129,6 +129,10 @@ curl http://localhost:8000/v1/nfces/capabilities
 Depois, envie uma consulta de teste e acompanhe o `task_id` pelo endpoint de
 polling descrito em [API](API.md).
 
+`GET /health` retorna HTTP `503` com `status: "degraded"` quando não consegue
+se conectar ao broker. A rota não verifica se há workers ativos; monitore os
+workers separadamente.
+
 ## Produção
 
 Esta base ainda não contém Dockerfile, compose, manifests Kubernetes,

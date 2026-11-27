@@ -1,7 +1,7 @@
 # API v1
 
 Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
-serviço é `v0.1.34`.
+serviço é `v0.1.35`.
 
 ## Execução
 
@@ -68,6 +68,12 @@ Além do status de disponibilidade, retorna métricas das consultas finalizadas
 nos últimos sete dias. Consultas pendentes ou em processamento não entram na
 taxa de sucesso.
 
+A rota verifica a conexão com o broker da fila com timeout de um segundo.
+Retorna HTTP `503` e `status: "degraded"` se essa conexão falhar; com o broker
+acessível, retorna HTTP `200` e `status: "ok"`. Essa verificação não confirma
+que um worker está ativo. Se o banco estiver indisponível, a rota pode retornar
+HTTP `500`.
+
 - `success_rate`: percentual geral de consultas concluídas com sucesso;
 - `failing_states`: UFs que tiveram ao menos uma falha no período;
 - `states`: totais e taxa por UF;
@@ -129,7 +135,7 @@ Exemplo:
     {
       "module": "nfce",
       "document": "NFC-e",
-      "states": ["AC", "AL", "AM", "AP", "BA", "CE", "GO", "MS", "PA", "PE", "PR", "RJ", "SP"],
+      "states": ["AC", "AL", "AM", "AP", "BA", "CE", "GO", "MS", "PA", "PE", "PR", "RJ", "RO", "RR", "RS", "SP", "TO"],
       "state_support": [
         {
           "state": "RJ",
@@ -341,9 +347,9 @@ Quando não houver consultas em um estado ou dia, a taxa correspondente será
 
 | Rota | Sucesso | Outras respostas |
 | --- | --- | --- |
-| `GET /health` | `200` | `500` se houver erro não tratado |
+| `GET /health` | `200` | `503` se o broker estiver indisponível; `500` se houver erro no banco ou outra falha não tratada |
 | `GET /v1/nfces/capabilities` | `200` | `500` se houver erro não tratado |
-| `POST /v1/nfces/consultations` | `202` | `422` para entrada inválida; `503` se a fila estiver indisponível |
+| `POST /v1/nfces/consultations` | `202` | `422` para entrada inválida; `503` se o registro ou a fila estiver indisponível |
 | `GET /v1/nfces/consultations/{task_id}` | `200` | `503` se o backend da fila estiver indisponível |
 
 Uma consulta aceita sempre retorna a tarefa imediatamente. O resultado fiscal

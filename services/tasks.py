@@ -6,10 +6,12 @@ from persistence.consultations import (
     complete_consultation,
     create_consultation,
     fail_consultation,
+    get_consultation,
     safe_update,
 )
+from repositories.nfces.support import STATE_BY_CODE
 
-from .nfce import NFCeQuery, consult_nfce, serialize_invoice, state_from_access_key
+from .nfce import NFCeQuery, consult_nfce, serialize_invoice
 from .webhooks import dispatch_webhook
 
 
@@ -34,7 +36,7 @@ def consult_nfce_task(
         client_id = int(client_id)
     init_db()
     metadata: dict[str, object] = {
-        "state": state_from_access_key(access_key),
+        "state": STATE_BY_CODE.get(access_key[:2], access_key[:2]),
         "response_type": "detailed",
         "attempts": 0,
         "submitted_at": submitted_at or _now(),
@@ -44,7 +46,7 @@ def consult_nfce_task(
         "error_message": None,
     }
     task_id = task.request.id
-    try:
+    if get_consultation(task_id) is None:
         create_consultation(
             task_id=task_id,
             client_id=client_id,
@@ -53,10 +55,6 @@ def consult_nfce_task(
             state=str(metadata["state"]),
             submitted_at=str(metadata["submitted_at"]),
         )
-    except Exception:
-        # The API normally creates the record before publishing the task.
-        # Tasks submitted by the CLI may create it here instead.
-        safe_update(task_id, metadata)
 
     def on_attempt(attempt: int) -> None:
         metadata["attempts"] = attempt
@@ -66,16 +64,16 @@ def consult_nfce_task(
             {"status": "STARTED", "response_status": "processing", "attempts": attempt},
         )
 
-    task.update_state(state="STARTED", meta=metadata)
-    safe_update(
-        task_id,
-        {
-            "status": "STARTED",
-            "response_status": "processing",
-            "started_at": metadata["started_at"],
-        },
-    )
     try:
+        task.update_state(state="STARTED", meta=metadata)
+        safe_update(
+            task_id,
+            {
+                "status": "STARTED",
+                "response_status": "processing",
+                "started_at": metadata["started_at"],
+            },
+        )
 
         def on_partial(detail_error: Exception) -> None:
             metadata["response_type"] = "summary"

@@ -1,9 +1,11 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response, status
+from kombu.exceptions import OperationalError
 from pydantic import BaseModel, Field
 
 from api.v1.nfce.schemas import SCHEMA_VERSION
+from config.celery import app as celery_app
 from persistence.metrics import consultation_health_metrics
 
 router = APIRouter(tags=["Health"])
@@ -27,8 +29,15 @@ class HealthResponse(BaseModel):
 
 
 @router.get("/health", response_model=HealthResponse)
-def health() -> HealthResponse:
+def health(response: Response) -> HealthResponse:
     metrics = consultation_health_metrics()
+    try:
+        with celery_app.connection_for_read(connect_timeout=1) as connection:
+            connection.connect()
+        queue_available = True
+    except OSError, OperationalError:
+        queue_available = False
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     states = [
         {
             "state": state,
@@ -40,7 +49,7 @@ def health() -> HealthResponse:
         for state, bucket in sorted(metrics.by_state.items())
     ]
     return HealthResponse(
-        status="ok",
+        status="ok" if queue_available else "degraded",
         service="invoice-service",
         generated_at=datetime.now(UTC).isoformat(),
         total_consultations=metrics.total,

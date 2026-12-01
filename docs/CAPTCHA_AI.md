@@ -7,11 +7,11 @@ Com chave configurada, tenta o CaptchaAI primeiro; sem chave, em erro do
 provedor ou resposta de comprimento inválido, mantém OCR local.
 AC e AP continuam sujeitos às flags de ativação persistidas.
 
-RJ e TO agora conectam o solver geral aos campos de token dos portais quando
-há `CAPTCHAAI_API_KEY` e uma `sitekey` disponível na página. GO, MS, PA e PE
-continuam exigindo QR Code: os fluxos por chave com Turnstile/reCAPTCHA ainda
-não foram automatizados. AL e RS não receberam alterações. hCaptcha não é
-suportado.
+GO, MS, PE, RJ e TO agora conectam o solver geral aos campos de token dos
+portais quando há `CAPTCHAAI_API_KEY` e uma `sitekey` disponível na página. PA
+continua exigindo QR Code porque o endpoint público anterior foi removido e a
+rota nova não está acessível para o cliente HTTP atual. AL e RS não receberam
+alterações. hCaptcha não é suportado.
 As referências abaixo a módulo isolado descrevem sua interface reutilizável;
 os clientes de imagem listados acima agora a utilizam.
 
@@ -23,10 +23,10 @@ Sem chave, retorna `None` sem abrir conexão. Com chave, envia a imagem ao
 provedor e consulta o resultado a cada cinco segundos, até 24 consultas,
 com timeout HTTP de 15 segundos por requisição. Erros são sanitizados.
 
-O módulo é reutilizável. Os clientes de CAPTCHA de imagem continuam usando
-seu OCR atual, enquanto RJ e TO usam `solve_site_challenge` para obter tokens
-de reCAPTCHA v2 quando o portal publica a `sitekey`. A ausência da chave do
-provedor ou da `sitekey` mantém o fluxo anterior. Não reativa estados.
+O módulo é reutilizável. Os clientes estaduais usam `solve_site_challenge`
+para obter tokens de reCAPTCHA v2 ou Turnstile quando o portal publica a
+`sitekey`. A ausência da chave do provedor ou da `sitekey` mantém o fluxo
+anterior. Não reativa estados.
 
 ## Solver geral
 

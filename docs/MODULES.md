@@ -21,7 +21,7 @@ resumido.
 | BA | `29` | chave e QR Code | detalhada | Portal WebForms legado; QR Code evita captcha; chave usa anti-robô |
 | CE | `23` | chave e QR Code | detalhada | Portal JSF; QR valida a chave; consulta completa usa captcha |
 | AC | `12` | chave | detalhada | Portal legado JSF, com captcha de imagem |
-| AL | `27` | chave e QR Code | detalhada | Consulta HTML direta; QR Code consulta o mesmo documento detalhado |
+| AL | `27` | chave | resumida | Consulta HTML direta por chave; o portal pode rejeitar o fluxo por QR Code |
 | AM | `13` | chave e QR Code | detalhada | QR valida a chave; consulta detalhada usa chave e captcha |
 | AP | `16` | chave | detalhada | Portal SATE, com captcha de imagem e certificado TLS incompleto |
 | RJ | `33` | chave e QR Code | detalhada | QR valida a chave; consulta detalhada usa fluxo normal pela chave |

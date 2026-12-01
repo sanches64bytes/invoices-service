@@ -71,8 +71,11 @@ def _validate_result(page: BeautifulSoup, access_key: str) -> None:
         raise ALInvalidAccessKeyError(
             "A chave de acesso retornada não corresponde à consulta."
         )
-    if not page.select_one("#tabResult") or not page.select_one("#infos"):
-        raise ALPortalPageError("A consulta AL não retornou a página detalhada.")
+    if not any(
+        page.select_one(selector)
+        for selector in ("#tabResult", "#infos", "#totalNota", ".txtCenter")
+    ):
+        raise ALPortalPageError("A consulta AL não retornou dados da NFC-e.")
 
 
 def _format_access_key(access_key: str) -> str:
@@ -133,7 +136,9 @@ def collect(
                     else _query_key(client, access_key)
                 )
                 _validate_result(page, access_key)
-                return parser.parse_al_nfce_html(page, qr_code=qr_code)
+                return parser.parse_al_nfce_html(
+                    page, access_key=access_key, qr_code=qr_code
+                )
         except RetryableALError as exc:
             last_error = exc
             logger.warning(

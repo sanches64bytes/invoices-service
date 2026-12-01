@@ -22,6 +22,8 @@ STATE_BY_CODE = {
     "35": "SP",
 }
 
+STATE_RESPONSE_TYPES = {"AL": "summary"}
+
 
 class UnsupportedNFCeStateError(ValueError):
     """Raised when a key belongs to an unavailable NFC-e state."""
@@ -56,3 +58,9 @@ def supported_states() -> tuple[str, ...]:
     """Return every implemented state, including disabled integrations."""
 
     return tuple(STATE_BY_CODE.values())
+
+
+def response_type_for_state(state: str) -> str:
+    """Return the highest level of data exposed by a state integration."""
+
+    return STATE_RESPONSE_TYPES.get(state.upper(), "detailed")

@@ -239,6 +239,10 @@ def collect(
                 attempts,
                 exc.code,
             )
+        except Exception as exc:
+            if qr_summary is not None:
+                raise SummaryFallbackError(qr_summary, exc) from exc
+            raise
     if qr_summary is not None and last_error is not None:
         raise SummaryFallbackError(qr_summary, last_error) from last_error
     raise AMConsultationExhaustedError(

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from collections.abc import Callable
 from io import BytesIO
 from typing import Any
@@ -36,6 +37,8 @@ TABS_PATH = "/servicos/nfce/Modulos/Geral/NFCEC_consulta_abas.aspx"
 QR_PATH = "/servicos/nfce/qrcode.aspx"
 ANTI_ROBO_PATH = "/servicos/nfce/Modulos/AntiRobo/NFCEC_anti_robo.aspx"
 DEFAULT_MAX_ATTEMPTS = 3
+DEFAULT_TIMEOUT = 90.0
+RETRY_BACKOFF_SECONDS = 1.0
 
 
 def _page(response: httpx.Response) -> BeautifulSoup:
@@ -215,7 +218,7 @@ def collect(
     fallback: bool = False,
     *,
     max_attempts: int = DEFAULT_MAX_ATTEMPTS,
-    timeout: float = 60,
+    timeout: float = DEFAULT_TIMEOUT,
     proxies: tuple[ProxyConfig, ...] = (),
     on_attempt: Callable[[int], None] | None = None,
 ) -> ParsedNFe:
@@ -261,6 +264,8 @@ def collect(
                 attempts,
                 exc.code,
             )
+            if attempt < attempts:
+                time.sleep(RETRY_BACKOFF_SECONDS * (2 ** (attempt - 1)))
     raise BAConsultationExhaustedError(
         "Todas as tentativas de consulta da NFC-e na Bahia falharam."
     ) from last_error

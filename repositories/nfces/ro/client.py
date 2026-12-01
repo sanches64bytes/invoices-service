@@ -12,6 +12,7 @@ import pytesseract
 from bs4 import BeautifulSoup
 from PIL import Image, ImageOps
 
+from ..captcha import remote_candidate
 from ..proxy import ProxyConfig
 from ..sp.headers import browser_headers
 from . import parser
@@ -91,6 +92,9 @@ def _captcha_candidates(page: BeautifulSoup) -> list[str]:
             "Não foi possível carregar o CAPTCHA da SEFIN-RO."
         ) from exc
 
+    remote = remote_candidate(original, set(range(4, 9)))
+    if remote:
+        return [remote]
     enlarged = original.resize(
         (original.width * 4, original.height * 4), Image.Resampling.LANCZOS
     )

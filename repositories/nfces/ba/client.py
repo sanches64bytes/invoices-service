@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from collections.abc import Callable
 from io import BytesIO
 from typing import Any
@@ -12,6 +13,7 @@ import pytesseract
 from bs4 import BeautifulSoup
 from PIL import Image, ImageOps
 
+from ..captcha import remote_candidate
 from ..proxy import ProxyConfig
 from ..result import SummaryFallbackError
 from ..sp.headers import browser_headers
@@ -35,7 +37,10 @@ DANFE_PATH = "/servicos/nfce/Modulos/Geral/NFCEC_consulta_danfe.aspx"
 TABS_PATH = "/servicos/nfce/Modulos/Geral/NFCEC_consulta_abas.aspx"
 QR_PATH = "/servicos/nfce/qrcode.aspx"
 ANTI_ROBO_PATH = "/servicos/nfce/Modulos/AntiRobo/NFCEC_anti_robo.aspx"
-DEFAULT_MAX_ATTEMPTS = 3
+DEFAULT_MAX_ATTEMPTS = 10
+DEFAULT_TIMEOUT = 90.0
+RETRY_BACKOFF_SECONDS = 1.0
+CAPTCHA_LENGTHS = frozenset({4, 5})
 
 
 def _page(response: httpx.Response) -> BeautifulSoup:
@@ -86,12 +91,18 @@ def _format_key(access_key: str) -> str:
     )
 
 
+def _captcha_url(image_path: str) -> str:
+    """Resolve the CAPTCHA path relative to the consultation form."""
+
+    return urljoin(f"{BASE_URL}{CONSULTATION_PATH}", image_path)
+
+
 def _captcha_candidates(client: httpx.Client, page: BeautifulSoup) -> list[str]:
     image = page.find("img", id="img_captcha")
     image_path = image.get("src") if image else None
     if not image_path:
         raise BAPortalPageError("A imagem anti-robô da SEFAZ-BA não foi encontrada.")
-    response = _request(client, "GET", urljoin(BASE_URL, image_path))
+    response = _request(client, "GET", _captcha_url(image_path))
     try:
         original = Image.open(BytesIO(response.content)).convert("L")
     except OSError as exc:
@@ -99,6 +110,9 @@ def _captcha_candidates(client: httpx.Client, page: BeautifulSoup) -> list[str]:
             "Não foi possível carregar o captcha da SEFAZ-BA."
         ) from exc
 
+    remote = remote_candidate(original, {4, 5})
+    if remote:
+        return [remote]
     enlarged = original.resize(
         (original.width * 4, original.height * 4), Image.Resampling.LANCZOS
     )
@@ -134,7 +148,7 @@ def _captcha_candidates(client: httpx.Client, page: BeautifulSoup) -> list[str]:
                     except ValueError:
                         scores.append(0.0)
             value = "".join(parts).lower()
-            if len(value) == 4:
+            if len(value) in CAPTCHA_LENGTHS:
                 score = sum(scores) / len(scores) if scores else 0.0
                 candidates[value] = max(score, candidates.get(value, 0.0))
     if not candidates:
@@ -146,7 +160,11 @@ def _validate_page(page: BeautifulSoup) -> None:
     text = page.get_text(" ", strip=True).lower()
     if "não encontrada" in text or "nao encontrada" in text:
         raise BAInvoiceNotFoundError("A NFC-e não foi encontrada na SEFAZ-BA.")
-    if "código" in text and "anti-roubo" in text:
+    if (
+        ("código" in text and "anti-roubo" in text)
+        or "código incorreto" in text
+        or "codigo incorreto" in text
+    ):
         raise BACaptchaError("O captcha informado foi rejeitado pela SEFAZ-BA.")
     if not page.select_one("#btn_visualizar_abas"):
         raise BAPortalPageError("A SEFAZ-BA não retornou o DANFE da NFC-e.")
@@ -215,14 +233,14 @@ def collect(
     fallback: bool = False,
     *,
     max_attempts: int = DEFAULT_MAX_ATTEMPTS,
-    timeout: float = 60,
+    timeout: float = DEFAULT_TIMEOUT,
     proxies: tuple[ProxyConfig, ...] = (),
     on_attempt: Callable[[int], None] | None = None,
 ) -> ParsedNFe:
     """Consult a detailed NFC-e through the SEFAZ-BA WebForms portal."""
 
     del fallback
-    attempts = max(1, min(max_attempts, 5))
+    attempts = max(1, min(max_attempts, DEFAULT_MAX_ATTEMPTS))
     last_error: RetryableBAError | None = None
     for attempt in range(1, attempts + 1):
         if on_attempt is not None:
@@ -261,6 +279,8 @@ def collect(
                 attempts,
                 exc.code,
             )
+            if attempt < attempts:
+                time.sleep(RETRY_BACKOFF_SECONDS * (2 ** (attempt - 1)))
     raise BAConsultationExhaustedError(
         "Todas as tentativas de consulta da NFC-e na Bahia falharam."
     ) from last_error

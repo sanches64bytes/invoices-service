@@ -1,0 +1,68 @@
+# CaptchaAI
+
+## Integração NFC-e
+
+CAPTCHA de imagem conectado em AC, AP, AM, BA, CE, PR, RO, RR e SP.
+Com chave configurada, tenta o CaptchaAI primeiro; sem chave, em erro do
+provedor ou resposta de comprimento inválido, mantém OCR local.
+AC e AP continuam sujeitos às flags de ativação persistidas.
+
+GO, MS, PA, PE e TO continuam exigindo QR Code: os fluxos por chave com
+Turnstile/reCAPTCHA ainda precisam de implementação e validação específicas.
+AL, RJ e RS não receberam alterações. hCaptcha não é suportado.
+As referências abaixo a módulo isolado descrevem sua interface reutilizável;
+os clientes de imagem listados acima agora a utilizam.
+
+Módulo opcional `services.captchaai.solve_image(image_bytes)` para CAPTCHA
+de imagem, conforme https://docs.captchaai.com/guides/normal-captcha/.
+
+Configure `CAPTCHAAI_API_KEY` no ambiente ou `.env` e reinicie os processos.
+Sem chave, retorna `None` sem abrir conexão. Com chave, envia a imagem ao
+provedor e consulta o resultado a cada cinco segundos, até 24 consultas,
+com timeout HTTP de 15 segundos por requisição. Erros são sanitizados.
+
+O módulo é reutilizável; os clientes estaduais continuam usando seu OCR atual
+até que sejam conectados explicitamente ao solver. Não reativa estados nem
+implementa desafios reCAPTCHA/hCaptcha/Turnstile.
+
+## Solver geral
+
+`solve(kind, parameters, image=None, images=())` retorna o dicionário completo
+do provedor, preservando `request`, `result`, `user_agent` e os campos Geetest.
+Sem chave retorna `None`, sem acessar a rede. Não executa callbacks no navegador.
+
+Tipos disponíveis em `KINDS`: `normal`, `grid`, `bls`, `recaptcha_v2`,
+`recaptcha_v2_callback`, `recaptcha_v2_invisible`, `recaptcha_v2_enterprise`,
+`recaptcha_v3`, `recaptcha_v3_enterprise`, `geetest_v3`, `turnstile`,
+`cloudflare_challenge`, `captchafox`, `friendly_captcha`, `lemin`.
+
+```python
+from services.captchaai import solve
+
+result = solve(
+    "turnstile",
+    {
+        "sitekey": "CHAVE_PUBLICA_DO_SITE",
+        "pageurl": "https://example.com/form",
+    },
+)
+```
+
+Os parâmetros usam os nomes da documentação do provedor. reCAPTCHA recebe
+`googlekey` e `pageurl`; v3 aceita `action` e `min_score`. Geetest recebe `gt`,
+`challenge`, `pageurl`. Lemin recebe `captcha_id`, `pageurl` e opcional `div_id`.
+Friendly Captcha e Turnstile recebem `sitekey`, `pageurl`. CaptchaFox também
+exige `proxy` e `proxytype`; Cloudflare Challenge exige estes e `pageurl`.
+O proxy é enviado ao solver; não configura o transporte HTTP deste módulo.
+
+Normal e grid recebem bytes em `image`; grid exige `grid_size`, `instructions`.
+BLS recebe nove data URIs base64 em `images` e `instructions` nos parâmetros.
+Respostas de grid/BLS contêm a lista serializada em `request`.
+
+Polling: espera inicial de 5–20 segundos conforme o tipo, depois intervalos de
+5 segundos, no máximo 24 consultas. Timeout HTTP de 15 segundos por operação.
+Tokens e respostas são sensíveis e não devem ser registrados em logs.
+Nenhum cliente estadual é conectado automaticamente. hCaptcha não consta no
+catálogo consultado e não é anunciado como suportado.
+
+Referência: https://docs.captchaai.com/ (guias individuais por tipo).

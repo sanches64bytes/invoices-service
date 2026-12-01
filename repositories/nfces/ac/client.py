@@ -13,6 +13,7 @@ import pytesseract
 from bs4 import BeautifulSoup
 from PIL import Image, ImageOps
 
+from ..captcha import remote_candidate
 from ..proxy import ProxyConfig
 from ..sp.headers import browser_headers
 from . import parser
@@ -26,10 +27,12 @@ from .errors import (
 logger = logging.getLogger(__name__)
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
-BASE_URL = "http://sefaznet.ac.gov.br"
+BASE_URL = "https://www.sefaznet.ac.gov.br"
 CONSULTATION_PATH = "/nfce/consulta.xhtml"
 DANFE_PATH = "/nfce/danfeNfce.xhtml"
 DETAILED_PATH = "/nfce/danfe.xhtml"
+DEFAULT_MAX_ATTEMPTS = 5
+RETRY_BACKOFF_SECONDS = 1.0
 
 
 def _page(response: httpx.Response) -> BeautifulSoup:
@@ -88,6 +91,9 @@ def _captcha_candidates(page: BeautifulSoup) -> list[str]:
             "Não foi possível carregar o captcha da SEFAZ-AC."
         ) from exc
 
+    remote = remote_candidate(original, {6})
+    if remote:
+        return [remote]
     enlarged = original.resize(
         (original.width * 4, original.height * 4), Image.Resampling.LANCZOS
     )
@@ -184,7 +190,7 @@ def collect(
     qr_code: str | None = None,
     fallback: bool = False,
     *,
-    max_attempts: int = 3,
+    max_attempts: int = DEFAULT_MAX_ATTEMPTS,
     timeout: float = 60,
     proxies: tuple[ProxyConfig, ...] = (),
     on_attempt: Callable[[int], None] | None = None,
@@ -192,7 +198,7 @@ def collect(
     """Consult an NFC-e through the legacy SEFAZ-AC JSF portal."""
 
     del fallback, qr_code
-    attempts = max(1, min(max_attempts, 5))
+    attempts = max(1, min(max_attempts, DEFAULT_MAX_ATTEMPTS))
     last_error: RetryableACError | None = None
     for attempt in range(1, attempts + 1):
         if on_attempt is not None:
@@ -220,6 +226,8 @@ def collect(
                 attempts,
                 exc.code,
             )
+            if attempt < attempts:
+                time.sleep(RETRY_BACKOFF_SECONDS * (2 ** (attempt - 1)))
     raise ACConsultationExhaustedError(
         "Todas as tentativas de consulta da NFC-e no Acre falharam."
     ) from last_error

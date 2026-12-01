@@ -20,8 +20,8 @@ resumido.
 | --- | --- | --- | --- | --- |
 | BA | `29` | chave e QR Code | detalhada | Portal WebForms legado; QR Code evita captcha; chave usa anti-robô |
 | CE | `23` | chave e QR Code | detalhada | Portal JSF; QR valida a chave; consulta completa usa captcha |
-| AC | `12` | chave | detalhada | Portal legado JSF, com captcha de imagem |
-| AL | `27` | chave e QR Code | detalhada | Consulta HTML direta; QR Code consulta o mesmo documento detalhado |
+| AC | `12` | — | — | Desativado; o portal atual usa hCaptcha e requer solução alternativa |
+| AL | `27` | chave | resumida | Consulta HTML direta por chave; o portal pode rejeitar o fluxo por QR Code |
 | AM | `13` | chave e QR Code | detalhada | QR valida a chave; consulta detalhada usa chave e captcha |
 | AP | `16` | chave | detalhada | Portal SATE, com captcha de imagem e certificado TLS incompleto |
 | RJ | `33` | chave e QR Code | detalhada | QR valida a chave; consulta detalhada usa fluxo normal pela chave |
@@ -43,10 +43,14 @@ suporte disponível:
 curl http://localhost:8000/v1/nfces/capabilities
 ```
 
-O AP permanece implementado, mas fica desativado por padrão enquanto a
+O Acre permanece implementado, mas fica desativado enquanto o portal atual
+exige uma solução alternativa para o hCaptcha. O AP permanece implementado,
+mas fica desativado por padrão enquanto a
 integração é estabilizada. O status fica em `settings` no registro
-`nfce.ap.enabled`; quando `false`, ele aparece nas capacidades com
-`enabled: false` e chaves com prefixo `16` são rejeitadas antes da fila.
+`nfce.ac.enabled` ou `nfce.ap.enabled`; quando `false`, ele aparece nas
+capacidades com `enabled: false` e chaves correspondentes são rejeitadas antes
+da fila. Consulte [NFCE_STATUS.md](NFCE_STATUS.md) para o status operacional
+de cada UF.
 
 ## Contrato do repositório
 
@@ -141,6 +145,8 @@ QR Code segue o redirecionamento do próprio portal e evita o captcha. Quando
 somente a chave é fornecida, o cliente mantém a sessão WebForms, envia a chave
 formatada e resolve o captcha anti-robô por OCR, tentando novamente em caso de
 rejeição.
+Esse fluxo somente com a chave está sujeito a instabilidade do CAPTCHA e pode
+exigir novas tentativas.
 Depois da consulta, as abas de emitente, destinatário, produtos, totais,
 transporte, cobrança e informações adicionais são combinadas em uma resposta
 detalhada comum (`ParsedNFe`).

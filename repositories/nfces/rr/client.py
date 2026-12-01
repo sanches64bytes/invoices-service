@@ -13,6 +13,7 @@ import pytesseract
 from bs4 import BeautifulSoup
 from PIL import Image, ImageOps
 
+from ..captcha import remote_candidate
 from ..proxy import ProxyConfig
 from ..sp.headers import browser_headers
 from . import parser
@@ -66,6 +67,9 @@ def _captcha_candidates(page: BeautifulSoup, client: httpx.Client) -> list[str]:
             original = Image.open(BytesIO(response.content)).convert("L")
         except OSError, RetryableRRError:
             continue
+        remote = remote_candidate(original, set(range(4, 11)))
+        if remote:
+            return [remote]
         enlarged = original.resize(
             (original.width * 5, original.height * 5), Image.Resampling.LANCZOS
         )

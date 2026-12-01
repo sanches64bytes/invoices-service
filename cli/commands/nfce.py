@@ -76,6 +76,12 @@ def consult(
         )
         state = query.access_key[:2]
         state_name = STATE_BY_CODE.get(state, state)
+        if state == "29" and qr_code is None:
+            typer.echo(
+                "Aviso: a consulta da Bahia somente com a chave está sujeita "
+                "a instabilidade do CAPTCHA do portal da SEFAZ-BA.",
+                err=True,
+            )
         typer.echo(
             f"Consulta iniciada para a NFC-e de {state_name}. "
             "O portal externo pode levar alguns segundos...",

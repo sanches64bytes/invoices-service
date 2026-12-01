@@ -9,7 +9,7 @@ from persistence.consultations import (
     get_consultation,
     safe_update,
 )
-from repositories.nfces.support import STATE_BY_CODE
+from repositories.nfces.support import STATE_BY_CODE, response_type_for_state
 
 from .nfce import NFCeQuery, consult_nfce, serialize_invoice
 from .webhooks import dispatch_webhook
@@ -35,9 +35,10 @@ def consult_nfce_task(
     if client_id is not None:
         client_id = int(client_id)
     init_db()
+    state = STATE_BY_CODE.get(access_key[:2], access_key[:2])
     metadata: dict[str, object] = {
-        "state": STATE_BY_CODE.get(access_key[:2], access_key[:2]),
-        "response_type": "detailed",
+        "state": state,
+        "response_type": response_type_for_state(state),
         "attempts": 0,
         "submitted_at": submitted_at or _now(),
         "started_at": _now(),
@@ -54,6 +55,7 @@ def consult_nfce_task(
             qr_code=qr_code,
             state=str(metadata["state"]),
             submitted_at=str(metadata["submitted_at"]),
+            response_type=str(metadata["response_type"]),
         )
 
     def on_attempt(attempt: int) -> None:

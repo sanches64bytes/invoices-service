@@ -16,7 +16,7 @@ from persistence.consultations import (
 )
 from persistence.models import ClientRecord
 from persistence.settings import get_state_enabled
-from repositories.nfces.support import supported_states
+from repositories.nfces.support import response_type_for_state, supported_states
 from services.nfce import state_from_access_key
 from services.tasks import consult_nfce_task
 
@@ -134,7 +134,7 @@ def capabilities() -> CapabilitiesResponse:
                     StateSupport(
                         state=state,
                         document_version="4.00",
-                        response_type="detailed",
+                        response_type=response_type_for_state(state),
                         enabled=get_state_enabled(state),
                         access_key_only=STATE_INPUT_CAPABILITIES[state][0],
                         qr_code_only=STATE_INPUT_CAPABILITIES[state][1],
@@ -179,6 +179,7 @@ def create_consultation(
             qr_code=payload.qr_code,
             state=state,
             submitted_at=submitted_at,
+            response_type=response_type_for_state(state),
         )
     except Exception as exc:
         raise HTTPException(

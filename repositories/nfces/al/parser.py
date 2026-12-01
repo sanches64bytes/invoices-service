@@ -88,8 +88,10 @@ def _key(soup: BeautifulSoup) -> str | None:
     return _numbers(_text(soup, ".chave"))
 
 
-def _parse_identification(soup: BeautifulSoup) -> NFeIdentification:
-    key = _key(soup)
+def _parse_identification(
+    soup: BeautifulSoup, access_key: str | None = None
+) -> NFeIdentification:
+    key = _key(soup) or access_key
     general = _section_text(soup, "Informações gerais da Nota") or ""
     emission = _value(general, "Emissão", ("Protocolo de Autorização",))
     emission = emission.split(" - ", 1)[0] if emission else None
@@ -351,12 +353,16 @@ def _parse_payments(soup: BeautifulSoup) -> list[Payment]:
     ]
 
 
-def parse_al_nfce_html(soup: BeautifulSoup, qr_code: str | None = None) -> ParsedNFe:
+def parse_al_nfce_html(
+    soup: BeautifulSoup,
+    access_key: str | None = None,
+    qr_code: str | None = None,
+) -> ParsedNFe:
     """Parse the DANFE-like HTML returned by SEFAZ-AL."""
 
     contributor_info = _section_text(soup, "Informações de interesse")
     return ParsedNFe(
-        identification=_parse_identification(soup),
+        identification=_parse_identification(soup, access_key),
         issuer=_parse_issuer(soup),
         recipient=_parse_recipient(soup),
         products=_parse_products(soup),

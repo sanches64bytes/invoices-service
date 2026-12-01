@@ -21,6 +21,7 @@ def create_consultation(
     qr_code: str | None,
     state: str,
     submitted_at: str,
+    response_type: str = "detailed",
 ) -> None:
     with SessionLocal.begin() as session:
         session.add(
@@ -31,7 +32,7 @@ def create_consultation(
                 qr_code=qr_code,
                 state=state,
                 submitted_at=submitted_at,
-                response_type="detailed",
+                response_type=response_type,
             )
         )
 

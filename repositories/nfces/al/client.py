@@ -4,6 +4,7 @@ import logging
 import re
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urljoin
 
 import httpx
 from bs4 import BeautifulSoup
@@ -71,8 +72,11 @@ def _validate_result(page: BeautifulSoup, access_key: str) -> None:
         raise ALInvalidAccessKeyError(
             "A chave de acesso retornada não corresponde à consulta."
         )
-    if not page.select_one("#tabResult") or not page.select_one("#infos"):
-        raise ALPortalPageError("A consulta AL não retornou a página detalhada.")
+    if not any(
+        page.select_one(selector)
+        for selector in ("#tabResult", "#infos", "#totalNota", ".txtCenter")
+    ):
+        raise ALPortalPageError("A consulta AL não retornou dados da NFC-e.")
 
 
 def _format_access_key(access_key: str) -> str:
@@ -80,10 +84,14 @@ def _format_access_key(access_key: str) -> str:
 
 
 def _query_key(client: httpx.Client, access_key: str) -> BeautifulSoup:
+    initial = _request(client, "GET", CONSULTATION_PATH)
+    form = initial.find("form")
+    action = form.get("action") if form else None
+    action_url = urljoin(f"{BASE_URL}{CONSULTATION_PATH}", action or CONSULTATION_PATH)
     return _request(
         client,
         "POST",
-        CONSULTATION_PATH,
+        action_url,
         data={"tipoAmbiente": "1", "chaveAcesso": _format_access_key(access_key)},
     )
 
@@ -127,13 +135,21 @@ def collect(
             if proxy:
                 options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(**options) as client:
-                page = (
-                    _query_qr(client, qr_code)
-                    if qr_code
-                    else _query_key(client, access_key)
-                )
+                if qr_code:
+                    try:
+                        page = _query_qr(client, qr_code)
+                        _validate_result(page, access_key)
+                    except ALPortalPageError:
+                        logger.warning(
+                            "al_nfce.qr_unavailable falling_back_to_access_key"
+                        )
+                        page = _query_key(client, access_key)
+                else:
+                    page = _query_key(client, access_key)
                 _validate_result(page, access_key)
-                return parser.parse_al_nfce_html(page, qr_code=qr_code)
+                return parser.parse_al_nfce_html(
+                    page, access_key=access_key, qr_code=qr_code
+                )
         except RetryableALError as exc:
             last_error = exc
             logger.warning(

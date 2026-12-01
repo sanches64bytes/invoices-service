@@ -6,7 +6,17 @@ from io import BytesIO
 from PIL import Image
 
 from config.settings import settings
-from services.captchaai import CaptchaAIError, solve_image
+
+
+def solve_image(image: bytes) -> str | None:
+    """Resolve a imagem somente quando o OCR remoto for realmente usado.
+
+    O import tardio evita que a inicialização dos repositórios crie um ciclo
+    com o pacote ``services``.
+    """
+    from services.captchaai import solve_image as captchaai_solve_image
+
+    return captchaai_solve_image(image)
 
 
 def remote_candidate(image: Image.Image, lengths: range | set[int]) -> str | None:
@@ -16,8 +26,12 @@ def remote_candidate(image: Image.Image, lengths: range | set[int]) -> str | Non
     image.save(buffer, format="PNG")
     try:
         value = solve_image(buffer.getvalue())
-    except CaptchaAIError:
-        return None
+    except Exception as exc:
+        from services.captchaai import CaptchaAIError
+
+        if isinstance(exc, CaptchaAIError):
+            return None
+        raise
     if not value:
         return None
     value = re.sub(r"[^A-Za-z0-9]", "", value).lower()

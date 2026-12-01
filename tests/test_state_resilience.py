@@ -56,6 +56,24 @@ class AmazonasFallbackTests(TestCase):
 
 
 class BahiaConsultationTests(TestCase):
+    def test_uses_ten_attempts_for_transient_portal_failures(self) -> None:
+        self.assertEqual(ba.client.DEFAULT_MAX_ATTEMPTS, 10)
+
+    def test_classifies_incorrect_captcha_as_captcha_error(self) -> None:
+        page = BeautifulSoup("<p>Código incorreto tente novamente</p>", "html.parser")
+        with self.assertRaises(ba.errors.BACaptchaError):
+            ba.client._validate_page(page)
+
+    def test_accepts_both_captcha_lengths_used_by_portal(self) -> None:
+        self.assertEqual(ba.client.CAPTCHA_LENGTHS, {4, 5})
+
+    def test_resolves_relative_captcha_path_from_form_url(self) -> None:
+        self.assertEqual(
+            ba.client._captcha_url("../AntiRobo/NFCEC_anti_robo.aspx"),
+            "http://nfe.sefaz.ba.gov.br/servicos/nfce/Modulos/AntiRobo/"
+            "NFCEC_anti_robo.aspx",
+        )
+
     @patch("repositories.nfces.ba.client.time.sleep")
     @patch("repositories.nfces.ba.client.parser.merge_pages", return_value=object())
     @patch(

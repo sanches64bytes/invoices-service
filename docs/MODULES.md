@@ -141,6 +141,8 @@ QR Code segue o redirecionamento do próprio portal e evita o captcha. Quando
 somente a chave é fornecida, o cliente mantém a sessão WebForms, envia a chave
 formatada e resolve o captcha anti-robô por OCR, tentando novamente em caso de
 rejeição.
+Esse fluxo somente com a chave está sujeito a instabilidade do CAPTCHA e pode
+exigir novas tentativas.
 Depois da consulta, as abas de emitente, destinatário, produtos, totais,
 transporte, cobrança e informações adicionais são combinadas em uma resposta
 detalhada comum (`ParsedNFe`).

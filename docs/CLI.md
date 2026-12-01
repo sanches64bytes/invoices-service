@@ -29,6 +29,10 @@ conclusão no `stderr`. O JSON continua sendo emitido exclusivamente no
 .venv/bin/python main.py nfce consult 3526... > invoice.json
 ```
 
+Na Bahia, consultas feitas somente com a chave exibem um aviso porque o
+CAPTCHA do portal pode causar instabilidade e exigir novas tentativas. Quando
+disponível, prefira informar também o QR Code.
+
 ## Consulta por QR Code
 
 Aceita payload bruto ou URL pública:

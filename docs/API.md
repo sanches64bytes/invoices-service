@@ -1,7 +1,7 @@
 # API v1
 
 Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
-serviço é `v0.1.44`.
+serviço é `v0.1.45`.
 
 Os workers usam o pool global de proxies configurado em `config proxy` ou no
 TUI. Cada consulta começa pelo próximo proxy ativo; sem proxies ativos, usa

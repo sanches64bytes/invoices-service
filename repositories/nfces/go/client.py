@@ -52,7 +52,9 @@ def _validate_qr_page(page: BeautifulSoup, access_key: str) -> None:
         raise GOPortalPageError("O QR Code não retornou uma NFC-e válida na SEFAZ-GO.")
 
 
-def _query_key(client: httpx.Client, access_key: str) -> BeautifulSoup:
+def _query_key(
+    client: httpx.Client, access_key: str, proxy: ProxyConfig | None = None
+) -> BeautifulSoup:
     start = BeautifulSoup(
         _request(client, "GET", KEY_PATH).content,
         "html.parser",
@@ -61,6 +63,7 @@ def _query_key(client: httpx.Client, access_key: str) -> BeautifulSoup:
         start,
         "https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfe/consulta-completa",
         kind="turnstile",
+        proxy=proxy,
     )
     if not token:
         raise GOPortalPageError("Não foi possível obter o token Turnstile da SEFAZ-GO.")
@@ -106,7 +109,7 @@ def collect(
                 options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(**options) as client:
                 if not qr_code:
-                    page = _query_key(client, access_key)
+                    page = _query_key(client, access_key, proxy)
                     return parser.parse_go_nfce_html(page, access_key)
                 qr_page = BeautifulSoup(
                     _request(client, "GET", QR_PATH, params={"p": qr_code}).content,

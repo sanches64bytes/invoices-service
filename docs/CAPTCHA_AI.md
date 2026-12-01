@@ -61,7 +61,10 @@ Os parâmetros usam os nomes da documentação do provedor. reCAPTCHA recebe
 `challenge`, `pageurl`. Lemin recebe `captcha_id`, `pageurl` e opcional `div_id`.
 Friendly Captcha e Turnstile recebem `sitekey`, `pageurl`. CaptchaFox também
 exige `proxy` e `proxytype`; Cloudflare Challenge exige estes e `pageurl`.
-O proxy é enviado ao solver; não configura o transporte HTTP deste módulo.
+Quando a consulta estadual usa um proxy, os campos `proxy` e `proxytype` são
+enviados ao solver junto com o desafio. Isso mantém a afinidade de IP entre o
+portal e o CaptchaAI; o transporte HTTP do próprio módulo continua usando
+`trust_env=False`.
 
 Normal e grid recebem bytes em `image`; grid exige `grid_size`, `instructions`.
 BLS recebe nove data URIs base64 em `images` e `instructions` nos parâmetros.

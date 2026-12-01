@@ -72,6 +72,7 @@ def solve(
     *,
     image: bytes | None = None,
     images: tuple[str, ...] = (),
+    proxy_parameters: Mapping[str, str] | None = None,
 ) -> dict[str, Any] | None:
     """Return the complete provider response; disabled without an API key.
 
@@ -84,7 +85,7 @@ def solve(
     if kind not in KINDS:
         raise CaptchaAIError("Tipo de CAPTCHA não suportado.")
     method, required, presets, delay = KINDS[kind]
-    params = dict(parameters or {})
+    params = {**dict(parameters or {}), **dict(proxy_parameters or {})}
     if {"key", "json", "method"} & params.keys():
         raise CaptchaAIError("Parâmetros reservados não podem ser sobrescritos.")
     if any(not isinstance(v, str) or not v.strip() for v in params.values()):
@@ -166,7 +167,11 @@ def solve(
         raise CaptchaAIError("Falha de comunicação com o CaptchaAI.") from None
 
 
-def solve_image(image: bytes) -> str | None:
+def solve_image(
+    image: bytes,
+    *,
+    proxy_parameters: Mapping[str, str] | None = None,
+) -> str | None:
     key = settings.captchaai_api_key.get_secret_value().strip()
     if not key:
         return None
@@ -186,7 +191,12 @@ def solve_image(image: bytes) -> str | None:
                 ok, task_id = read(
                     client.post(
                         "https://ocr.captchaai.com/in.php",
-                        data={"key": key, "method": "post", "json": "1"},
+                        data={
+                            "key": key,
+                            "method": "post",
+                            "json": "1",
+                            **dict(proxy_parameters or {}),
+                        },
                         files={"file": ("captcha.png", image)},
                     )
                 )

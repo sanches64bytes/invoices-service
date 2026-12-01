@@ -30,11 +30,12 @@ def solve_captcha_task(
     task,
     kind: str,
     parameters: dict[str, str],
+    proxy_parameters: dict[str, str] | None = None,
 ) -> dict[str, object] | None:
     """Solve one CAPTCHA in the dedicated, concurrency-limited queue."""
 
     task.update_state(state="STARTED")
-    return solve(kind, parameters)
+    return solve(kind, parameters, proxy_parameters=proxy_parameters)
 
 
 @app.task(
@@ -43,13 +44,17 @@ def solve_captcha_task(
     autoretry_for=(),
     acks_late=True,
 )
-def solve_captcha_image_task(task, image: bytes) -> str | None:
+def solve_captcha_image_task(
+    task,
+    image: bytes,
+    proxy_parameters: dict[str, str] | None = None,
+) -> str | None:
     """Solve one image CAPTCHA in the dedicated CAPTCHA queue."""
 
     from services.captchaai import solve_image
 
     task.update_state(state="STARTED")
-    return solve_image(image)
+    return solve_image(image, proxy_parameters=proxy_parameters)
 
 
 @app.task(bind=True, name="services.tasks.consult_nfce")

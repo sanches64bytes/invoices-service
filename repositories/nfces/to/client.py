@@ -29,7 +29,12 @@ BASE_URL = "https://www.sefaz.to.gov.br/nfce"
 API_PATH = "/api/nfe"
 
 
-def _request(client: httpx.Client, qr_code: str, access_key: str) -> bytes:
+def _request(
+    client: httpx.Client,
+    qr_code: str,
+    access_key: str,
+    proxy: ProxyConfig | None = None,
+) -> bytes:
     recaptcha_token = ""
     if settings.captchaai_api_key.get_secret_value().strip():
         try:
@@ -38,7 +43,9 @@ def _request(client: httpx.Client, qr_code: str, access_key: str) -> bytes:
             challenge_page = BeautifulSoup(challenge_response.content, "html.parser")
             recaptcha_token = (
                 solve_site_challenge(
-                    challenge_page, "https://www.sefaz.to.gov.br/nfce/"
+                    challenge_page,
+                    "https://www.sefaz.to.gov.br/nfce/",
+                    proxy=proxy,
                 )
                 or ""
             )
@@ -100,7 +107,7 @@ def collect(
             if proxy:
                 options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(**options) as client:
-                content = _request(client, qr_code, access_key)
+                content = _request(client, qr_code, access_key, proxy)
                 try:
                     return parser.parse_to_nfce_xml(content, access_key, qr_code)
                 except ValueError as exc:

@@ -44,12 +44,15 @@ def _request(client: httpx.Client, **kwargs: Any) -> bytes:
     return response.content
 
 
-def _query_key(client: httpx.Client, access_key: str) -> bytes:
+def _query_key(
+    client: httpx.Client, access_key: str, proxy: ProxyConfig | None = None
+) -> bytes:
     start = _request(client, method="GET", url=KEY_PATH)
     page = BeautifulSoup(start, "html.parser")
     token = solve_site_challenge(
         page,
         "https://nfce.sefaz.pe.gov.br/nfce/consulta",
+        proxy=proxy,
     )
     if not token:
         raise PEPortalPageError("Não foi possível obter o token reCAPTCHA da SEFAZ-PE.")
@@ -95,7 +98,7 @@ def collect(
                 options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(**options) as client:
                 if not qr_code:
-                    content = _query_key(client, access_key)
+                    content = _query_key(client, access_key, proxy)
                     return parser.parse_pe_nfce_xml(content, access_key)
                 content = _request(
                     client, method="GET", url=QR_PATH, params={"p": qr_code}

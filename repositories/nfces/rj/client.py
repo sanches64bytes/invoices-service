@@ -105,7 +105,10 @@ def _validate_result(page: BeautifulSoup) -> None:
 
 
 def _validate_qr(
-    client: httpx.Client, access_key: str, qr_code: str
+    client: httpx.Client,
+    access_key: str,
+    qr_code: str,
+    proxy: ProxyConfig | None = None,
 ) -> ParsedNFe | None:
     """Use the QR endpoint only to confirm its key before detailed extraction."""
 
@@ -117,6 +120,7 @@ def _validate_qr(
             "recaptchaResponse": solve_site_challenge(
                 start,
                 urljoin(BASE_URL, _form_action(start, QR_SUBMIT_PATH)),
+                proxy=proxy,
             )
             or "",
             "btSubmitQRCode": "btSubmitQRCode",
@@ -153,7 +157,9 @@ def _validate_qr(
         return None
 
 
-def _query_key(client: httpx.Client, access_key: str) -> BeautifulSoup:
+def _query_key(
+    client: httpx.Client, access_key: str, proxy: ProxyConfig | None = None
+) -> BeautifulSoup:
     start = _request(client, "GET", KEY_START_PATH)
     payload = _form_fields(start)
     payload.update(
@@ -168,6 +174,7 @@ def _query_key(client: httpx.Client, access_key: str) -> BeautifulSoup:
         solve_site_challenge(
             start,
             urljoin(BASE_URL, _form_action(start, KEY_START_PATH)),
+            proxy=proxy,
         )
         or ""
     )
@@ -229,7 +236,7 @@ def collect(
         if proxy:
             options["proxy"] = proxy.httpx_proxy()
         with httpx.Client(**options) as client:
-            qr_summary = _validate_qr(client, access_key, qr_code)
+            qr_summary = _validate_qr(client, access_key, qr_code, proxy)
 
     for attempt in range(1, attempts + 1):
         if on_attempt is not None:
@@ -248,7 +255,7 @@ def collect(
                 options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(**options) as client:
                 # The normal key flow is required to reach the detailed page.
-                summary = _query_key(client, access_key)
+                summary = _query_key(client, access_key, proxy)
                 _validate_result(summary)
                 detailed = _query_detailed(client, summary)
                 if detailed.select_one("#NFe"):

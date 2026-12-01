@@ -7,6 +7,7 @@ from pydantic import SecretStr
 
 from repositories.nfces.captcha import remote_candidate, solve_site_challenge
 from repositories.nfces.captcha import solve_image as lazy_solve_image
+from repositories.nfces.proxy import ProxyConfig
 from services.captchaai import CaptchaAIError
 
 
@@ -61,6 +62,28 @@ class RemoteCaptchaTests(TestCase):
             "repositories.nfces.captcha.settings.captchaai_api_key", SecretStr("")
         ):
             self.assertIsNone(solve_site_challenge(page, "https://example.com/form"))
+
+    def test_site_challenge_forwards_proxy_to_provider(self):
+        page = BeautifulSoup('<div data-sitekey="public-key"></div>', "html.parser")
+        proxy = ProxyConfig.from_url("http://user:pass@proxy.example:8080")
+        with (
+            patch(
+                "repositories.nfces.captcha.settings.captchaai_api_key",
+                SecretStr("test"),
+            ),
+            patch(
+                "services.captchaai.solve",
+                return_value={"status": 1, "request": "token"},
+            ) as solve,
+        ):
+            self.assertEqual(
+                solve_site_challenge(page, "https://example.com/form", proxy=proxy),
+                "token",
+            )
+            self.assertEqual(
+                solve.call_args.kwargs["proxy_parameters"],
+                {"proxy": "user:pass@proxy.example:8080", "proxytype": "HTTP"},
+            )
 
     def test_solver_is_loaded_lazily(self):
         with patch("services.captchaai.solve_image", return_value="AB12") as solve:

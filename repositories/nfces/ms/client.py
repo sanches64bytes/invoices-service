@@ -85,11 +85,14 @@ def _form_action(page: BeautifulSoup) -> str:
     return action or KEY_PATH
 
 
-def _query_key(client: httpx.Client, access_key: str) -> BeautifulSoup:
+def _query_key(
+    client: httpx.Client, access_key: str, proxy: ProxyConfig | None = None
+) -> BeautifulSoup:
     start = _request(client, "GET", KEY_PATH)
     token = solve_site_challenge(
         start,
         "https://www.dfe.ms.gov.br/nfce/consulta/",
+        proxy=proxy,
     )
     if not token:
         raise MSPortalPageError("Não foi possível obter o token reCAPTCHA da SEFAZ-MS.")
@@ -136,7 +139,7 @@ def collect(
                 options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(**options) as client:
                 if not qr_code:
-                    page = _query_key(client, access_key)
+                    page = _query_key(client, access_key, proxy)
                     _validate_result(page, access_key)
                     return parser.parse_ms_nfce_html(page)
                 page = _request(client, "GET", QR_PATH, params={"p": qr_code})

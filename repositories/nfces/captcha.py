@@ -9,8 +9,10 @@ from PIL import Image
 
 from config.settings import settings
 
+from .proxy import ProxyConfig
 
-def solve_image(image: bytes) -> str | None:
+
+def solve_image(image: bytes, proxy: ProxyConfig | None = None) -> str | None:
     """Resolve a imagem somente quando o OCR remoto for realmente usado.
 
     O import tardio evita que a inicialização dos repositórios crie um ciclo
@@ -26,12 +28,18 @@ def solve_image(image: bytes) -> str | None:
     }:
         from services.tasks import solve_captcha_image_task
 
-        result = solve_captcha_image_task.apply_async(args=(image,), queue="captcha")
+        proxy_parameters = proxy.captchaai_parameters() if proxy else None
+        result = solve_captcha_image_task.apply_async(
+            args=(image, proxy_parameters), queue="captcha"
+        )
         with allow_join_result():
             return result.get()
 
     from services.captchaai import solve_image as captchaai_solve_image
 
+    proxy_parameters = proxy.captchaai_parameters() if proxy else None
+    if proxy_parameters:
+        return captchaai_solve_image(image, proxy_parameters=proxy_parameters)
     return captchaai_solve_image(image)
 
 
@@ -62,6 +70,7 @@ def solve_site_challenge(
     pageurl: str,
     *,
     kind: str = "recaptcha_v2",
+    proxy: ProxyConfig | None = None,
 ) -> str | None:
     """Solve a page challenge when CaptchaAI is configured and a site key exists.
 
@@ -84,18 +93,22 @@ def solve_site_challenge(
     parameter_name = "sitekey" if kind == "turnstile" else "googlekey"
     try:
         parameters = {parameter_name: sitekey, "pageurl": pageurl}
+        proxy_parameters = proxy.captchaai_parameters() if proxy else None
         task_name = getattr(current_task, "name", None)
         if task_name and task_name != "services.tasks.solve_captcha":
             from services.tasks import solve_captcha_task
 
             result = solve_captcha_task.apply_async(
-                args=(kind, parameters),
+                args=(kind, parameters, proxy_parameters),
                 queue="captcha",
             )
             with allow_join_result():
                 result = result.get()
         else:
-            result = solve(kind, parameters)
+            if proxy_parameters:
+                result = solve(kind, parameters, proxy_parameters=proxy_parameters)
+            else:
+                result = solve(kind, parameters)
     except CaptchaAIError:
         return None
     if not result:

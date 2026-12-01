@@ -3,8 +3,17 @@ from unittest.mock import MagicMock, patch
 
 from bs4 import BeautifulSoup
 
-from repositories.nfces import al, am, ba
+from repositories.nfces import ac, al, am, ba
 from repositories.nfces.result import SummaryFallbackError
+
+
+class AcreConsultationTests(TestCase):
+    def test_uses_current_https_sefaznet_host(self) -> None:
+        self.assertEqual(ac.client.BASE_URL, "https://www.sefaznet.ac.gov.br")
+
+    def test_retries_transient_transport_failures_with_backoff(self) -> None:
+        self.assertEqual(ac.client.DEFAULT_MAX_ATTEMPTS, 5)
+        self.assertEqual(ac.client.RETRY_BACKOFF_SECONDS, 1.0)
 
 
 class AlagoasConsultationTests(TestCase):

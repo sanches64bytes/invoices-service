@@ -4,10 +4,12 @@ import logging
 import re
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urljoin
 
 import httpx
 from bs4 import BeautifulSoup
 
+from ..captcha import solve_site_challenge
 from ..proxy import ProxyConfig
 from ..result import SummaryFallbackError
 from ..sp.headers import browser_headers
@@ -112,7 +114,11 @@ def _validate_qr(
     payload.update(
         {
             "formulario": "formulario",
-            "recaptchaResponse": "",
+            "recaptchaResponse": solve_site_challenge(
+                start,
+                urljoin(BASE_URL, _form_action(start, QR_SUBMIT_PATH)),
+            )
+            or "",
             "btSubmitQRCode": "btSubmitQRCode",
             "chNFe": "",
             "nVersao": "",
@@ -157,6 +163,13 @@ def _query_key(client: httpx.Client, access_key: str) -> BeautifulSoup:
             "j_idt41": "1",
             "consultarBtn": "Consultar",
         }
+    )
+    payload["recaptchaResponse"] = (
+        solve_site_challenge(
+            start,
+            urljoin(BASE_URL, _form_action(start, KEY_START_PATH)),
+        )
+        or ""
     )
     return _request(
         client,

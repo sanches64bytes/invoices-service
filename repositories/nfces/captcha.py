@@ -2,7 +2,9 @@
 
 import re
 from io import BytesIO
+from urllib.parse import parse_qs, urlparse
 
+from bs4 import BeautifulSoup
 from PIL import Image
 
 from config.settings import settings
@@ -17,6 +19,60 @@ def solve_image(image: bytes) -> str | None:
     from services.captchaai import solve_image as captchaai_solve_image
 
     return captchaai_solve_image(image)
+
+
+def _sitekey(page: BeautifulSoup) -> str | None:
+    for node in page.select("[data-sitekey], [data-site-key], [data-site_key]"):
+        for attribute in ("data-sitekey", "data-site-key", "data-site_key"):
+            value = node.get(attribute)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+
+    for node in page.select("iframe[src]"):
+        query = parse_qs(urlparse(node["src"]).query)
+        for name in ("k", "sitekey", "site_key"):
+            values = query.get(name)
+            if values and values[0].strip():
+                return values[0].strip()
+
+    text = str(page)
+    match = re.search(
+        r"(?:sitekey|siteKey|site_key|googlekey)\s*[:=]\s*['\"]([^'\"]+)['\"]",
+        text,
+    )
+    return match.group(1).strip() if match else None
+
+
+def solve_site_challenge(
+    page: BeautifulSoup,
+    pageurl: str,
+    *,
+    kind: str = "recaptcha_v2",
+) -> str | None:
+    """Solve a page challenge when CaptchaAI is configured and a site key exists.
+
+    The token is intentionally returned only to the caller; it must never be
+    logged or persisted. A missing key or disabled provider keeps the existing
+    portal flow unchanged.
+    """
+
+    if not settings.captchaai_api_key.get_secret_value().strip():
+        return None
+    sitekey = _sitekey(page)
+    if not sitekey:
+        return None
+
+    from services.captchaai import CaptchaAIError, solve
+
+    parameter_name = "sitekey" if kind == "turnstile" else "googlekey"
+    try:
+        result = solve(kind, {parameter_name: sitekey, "pageurl": pageurl})
+    except CaptchaAIError:
+        return None
+    if not result:
+        return None
+    token = result.get("request") or result.get("result")
+    return token.strip() if isinstance(token, str) and token.strip() else None
 
 
 def remote_candidate(image: Image.Image, lengths: range | set[int]) -> str | None:

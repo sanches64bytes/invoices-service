@@ -1,15 +1,67 @@
 from unittest import TestCase
 from unittest.mock import patch
 
+from bs4 import BeautifulSoup
 from PIL import Image
 from pydantic import SecretStr
 
-from repositories.nfces.captcha import remote_candidate
+from repositories.nfces.captcha import remote_candidate, solve_site_challenge
 from repositories.nfces.captcha import solve_image as lazy_solve_image
 from services.captchaai import CaptchaAIError
 
 
 class RemoteCaptchaTests(TestCase):
+    def test_site_challenge_uses_recaptcha_sitekey(self):
+        page = BeautifulSoup(
+            '<div class="g-recaptcha" data-sitekey="public-key"></div>',
+            "html.parser",
+        )
+        with (
+            patch(
+                "repositories.nfces.captcha.settings.captchaai_api_key",
+                SecretStr("test"),
+            ),
+            patch(
+                "services.captchaai.solve",
+                return_value={"status": 1, "request": "token"},
+            ) as solve,
+        ):
+            self.assertEqual(
+                solve_site_challenge(page, "https://example.com/form"), "token"
+            )
+            solve.assert_called_once_with(
+                "recaptcha_v2",
+                {"googlekey": "public-key", "pageurl": "https://example.com/form"},
+            )
+
+    def test_site_challenge_supports_turnstile_and_missing_key(self):
+        page = BeautifulSoup('<div data-sitekey="turnstile-key"></div>', "html.parser")
+        with (
+            patch(
+                "repositories.nfces.captcha.settings.captchaai_api_key",
+                SecretStr("test"),
+            ),
+            patch(
+                "services.captchaai.solve",
+                return_value={"status": 1, "result": "token"},
+            ) as solve,
+        ):
+            self.assertEqual(
+                solve_site_challenge(
+                    page, "https://example.com/form", kind="turnstile"
+                ),
+                "token",
+            )
+            solve.assert_called_once_with(
+                "turnstile",
+                {"sitekey": "turnstile-key", "pageurl": "https://example.com/form"},
+            )
+
+        with patch(
+            "repositories.nfces.captcha.settings.captchaai_api_key", SecretStr("")
+        ):
+            self.assertIsNone(solve_site_challenge(page, "https://example.com/form"))
+
     def test_solver_is_loaded_lazily(self):
         with patch("services.captchaai.solve_image", return_value="AB12") as solve:
             self.assertEqual(lazy_solve_image(b"image"), "AB12")

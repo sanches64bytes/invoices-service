@@ -154,6 +154,10 @@ As alterações do schema são controladas por Alembic em `migrations/`. A camad
   consulta manual pela chave usa Turnstile e não é automatizada;
 - em PE, somente o QR Code é aceito; ele retorna XML `nfeProc` detalhado,
   enquanto a consulta manual pela chave usa reCAPTCHA e não é automatizada;
+- em RJ, os formulários de QR Code e de chave preenchem o token de reCAPTCHA
+  v2 quando o CaptchaAI está configurado e a página publica uma `sitekey`;
+- em TO, a consulta por QR Code preenche o token de reCAPTCHA disponível na
+  página antes de chamar a API JSON, quando o CaptchaAI está configurado;
 - em PR, o QR Code retorna a DANFE resumida e tem prioridade; a consulta pela
   chave usa sessão, CAPTCHA de imagem e OCR;
 - proxies são configurados por consulta e não são lidos implicitamente do

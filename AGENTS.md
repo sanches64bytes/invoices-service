@@ -2,6 +2,8 @@
 
 ## Regras gerais
 
+- Toda nova regra ou instrução adicionada a este arquivo deve ser registrada
+  tanto na seção pt-BR quanto na seção em inglês, com conteúdo equivalente.
 - Leia o código relacionado antes de fazer alterações.
 - Preserve o comportamento existente, salvo quando a mudança solicitada exigir o contrário.
 - Faça mudanças pequenas, focadas e fáceis de revisar.
@@ -15,6 +17,9 @@
 - Mantenha nomes, tipos, mensagens de erro e responsabilidades claros.
 - Adicione ou atualize testes para toda mudança de comportamento.
 - Execute o lint, a formatação e os testes disponíveis antes de concluir.
+- Execute as validações pelo ambiente do projeto usando `uv run` (por exemplo,
+  `uv run pytest -q` e `uv run ruff check .`); não use as ferramentas do Python
+  global. O `pytest` deve permanecer declarado no grupo `dev` do `pyproject.toml`.
 - Não ignore falhas de validação sem explicar o motivo.
 
 ## Segurança
@@ -44,6 +49,8 @@
 
 ## General rules
 
+- Every new rule or instruction added to this file must be recorded in both the
+  pt-BR and English sections, with equivalent content.
 - Read the relevant code before making changes.
 - Preserve existing behavior unless the requested change requires otherwise.
 - Keep changes small, focused, and easy to review.
@@ -57,6 +64,10 @@
 - Keep names, types, error messages, and responsibilities clear.
 - Add or update tests for every behavior change.
 - Run available linting, formatting, and tests before finishing.
+- Run validations through the project environment with `uv run` (for example,
+  `uv run pytest -q` and `uv run ruff check .`); do not use tools from the
+  global Python installation. Keep `pytest` declared in the `dev` group of
+  `pyproject.toml`.
 - Do not ignore validation failures without explaining why.
 
 ## Security

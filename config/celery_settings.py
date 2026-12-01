@@ -12,5 +12,10 @@ enable_utc = True
 
 broker_connection_retry_on_startup = True
 
+task_routes = {
+    "services.tasks.solve_captcha": {"queue": "captcha"},
+    "services.tasks.solve_captcha_image": {"queue": "captcha"},
+}
+
 task_track_started = True
 result_expires = 3600

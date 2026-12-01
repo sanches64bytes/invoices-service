@@ -16,6 +16,20 @@ def solve_image(image: bytes) -> str | None:
     O import tardio evita que a inicialização dos repositórios crie um ciclo
     com o pacote ``services``.
     """
+    from celery import current_task
+    from celery.result import allow_join_result
+
+    task_name = getattr(current_task, "name", None)
+    if task_name and task_name not in {
+        "services.tasks.solve_captcha",
+        "services.tasks.solve_captcha_image",
+    }:
+        from services.tasks import solve_captcha_image_task
+
+        result = solve_captcha_image_task.apply_async(args=(image,), queue="captcha")
+        with allow_join_result():
+            return result.get()
+
     from services.captchaai import solve_image as captchaai_solve_image
 
     return captchaai_solve_image(image)
@@ -62,11 +76,26 @@ def solve_site_challenge(
     if not sitekey:
         return None
 
+    from celery import current_task
+    from celery.result import allow_join_result
+
     from services.captchaai import CaptchaAIError, solve
 
     parameter_name = "sitekey" if kind == "turnstile" else "googlekey"
     try:
-        result = solve(kind, {parameter_name: sitekey, "pageurl": pageurl})
+        parameters = {parameter_name: sitekey, "pageurl": pageurl}
+        task_name = getattr(current_task, "name", None)
+        if task_name and task_name != "services.tasks.solve_captcha":
+            from services.tasks import solve_captcha_task
+
+            result = solve_captcha_task.apply_async(
+                args=(kind, parameters),
+                queue="captcha",
+            )
+            with allow_join_result():
+                result = result.get()
+        else:
+            result = solve(kind, parameters)
     except CaptchaAIError:
         return None
     if not result:

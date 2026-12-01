@@ -23,6 +23,11 @@ Sem chave, retorna `None` sem abrir conexão. Com chave, envia a imagem ao
 provedor e consulta o resultado a cada cinco segundos, até 24 consultas,
 com timeout HTTP de 15 segundos por requisição. Erros são sanitizados.
 
+`CAPTCHAAI_MAX_CONCURRENT` limita as soluções simultâneas no worker dedicado.
+As consultas Celery encaminham CAPTCHA de imagem e desafios de site para a fila
+`captcha` e continuam quando a tarefa de solução retorna. O worker dessa fila
+deve ser iniciado com pool de threads e a mesma concorrência configurada.
+
 O módulo é reutilizável. Os clientes estaduais usam `solve_site_challenge`
 para obter tokens de reCAPTCHA v2 ou Turnstile quando o portal publica a
 `sitekey`. A ausência da chave do provedor ou da `sitekey` mantém o fluxo
@@ -65,7 +70,7 @@ Respostas de grid/BLS contêm a lista serializada em `request`.
 Polling: espera inicial de 5–20 segundos conforme o tipo, depois intervalos de
 5 segundos, no máximo 24 consultas. Timeout HTTP de 15 segundos por operação.
 Tokens e respostas são sensíveis e não devem ser registrados em logs.
-Nenhum cliente estadual é conectado automaticamente. hCaptcha não consta no
+Nenhum token é persistido entre a tarefa de solução e a consulta. hCaptcha não consta no
 catálogo consultado e não é anunciado como suportado.
 
 Referência: https://docs.captchaai.com/ (guias individuais por tipo).

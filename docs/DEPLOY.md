@@ -40,6 +40,20 @@ Também é possível usar diretamente:
 .venv/bin/celery -A config.celery.app worker --loglevel=info
 ```
 
+### Worker de CAPTCHA
+
+As soluções do CaptchaAI usam uma fila separada para limitar a concorrência.
+Inicie um worker dedicado com pool de threads e o mesmo limite configurado em
+`CAPTCHAAI_MAX_CONCURRENT`:
+
+```bash
+CAPTCHAAI_MAX_CONCURRENT=2 .venv/bin/celery -A config.celery.app worker \
+  -Q captcha --pool=threads --concurrency=2 --loglevel=info
+```
+
+O valor de `--concurrency` deve ser igual ao de `CAPTCHAAI_MAX_CONCURRENT`.
+Não misture a fila `captcha` com a fila geral do worker de consultas.
+
 Após alterar código de `services`, `config` ou `repositories`, reinicie os
 workers. Workers antigos mantêm o código carregado em memória.
 
@@ -68,6 +82,8 @@ Variáveis suportadas:
 | --- | --- | --- |
 | `CELERY__BROKER_URL` | `redis://localhost:6379/0` | Fila de tarefas |
 | `CELERY__RESULT_BACKEND` | `redis://localhost:6379/0` | Resultados das tarefas |
+| `CAPTCHAAI_API_KEY` | vazio | Chave do provedor de CAPTCHA |
+| `CAPTCHAAI_MAX_CONCURRENT` | `2` | Soluções simultâneas do CaptchaAI |
 | `DEBUG` | `true` | Configuração de debug da aplicação |
 | `TIMEZONE` | `America/Sao_Paulo` | Fuso da configuração do Celery |
 | `ENV_FILE` | `.env` | Arquivo alternativo de configuração |

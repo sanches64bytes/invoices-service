@@ -10,6 +10,7 @@ from persistence.consultations import (
     safe_update,
 )
 from repositories.nfces.support import STATE_BY_CODE, response_type_for_state
+from services.captchaai import solve
 
 from .nfce import NFCeQuery, consult_nfce, serialize_invoice
 from .webhooks import dispatch_webhook
@@ -17,6 +18,38 @@ from .webhooks import dispatch_webhook
 
 def _now() -> str:
     return datetime.now(UTC).isoformat()
+
+
+@app.task(
+    name="services.tasks.solve_captcha",
+    bind=True,
+    autoretry_for=(),
+    acks_late=True,
+)
+def solve_captcha_task(
+    task,
+    kind: str,
+    parameters: dict[str, str],
+) -> dict[str, object] | None:
+    """Solve one CAPTCHA in the dedicated, concurrency-limited queue."""
+
+    task.update_state(state="STARTED")
+    return solve(kind, parameters)
+
+
+@app.task(
+    name="services.tasks.solve_captcha_image",
+    bind=True,
+    autoretry_for=(),
+    acks_late=True,
+)
+def solve_captcha_image_task(task, image: bytes) -> str | None:
+    """Solve one image CAPTCHA in the dedicated CAPTCHA queue."""
+
+    from services.captchaai import solve_image
+
+    task.update_state(state="STARTED")
+    return solve_image(image)
 
 
 @app.task(bind=True, name="services.tasks.consult_nfce")

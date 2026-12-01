@@ -2,11 +2,14 @@
 
 import time
 from collections.abc import Mapping
+from threading import BoundedSemaphore
 from typing import Any
 
 import httpx
 
 from config.settings import settings
+
+CAPTCHA_SOLVER_SEMAPHORE = BoundedSemaphore(max(1, settings.captchaai_max_concurrent))
 
 
 class CaptchaAIError(Exception):
@@ -109,46 +112,56 @@ def solve(
         return value
 
     try:
-        with httpx.Client(timeout=15, trust_env=False) as client:
-            data = {**params, **presets, "method": method, "key": key, "json": "1"}
-            submitted = read(
-                client.post(
-                    "https://ocr.captchaai.com/in.php",
-                    data=data,
-                    files=files,
-                )
-            )
-            task_id = submitted.get("request")
-            if (
-                submitted.get("status") != 1
-                or not isinstance(task_id, str)
-                or not task_id
-            ):
-                raise CaptchaAIError("CaptchaAI recusou a tarefa.")
-            for attempt in range(24):
-                time.sleep(delay if attempt == 0 else 5)
-                result = read(
-                    client.get(
-                        "https://ocr.captchaai.com/res.php",
-                        params={
-                            "key": key,
-                            "action": "get",
-                            "id": task_id,
-                            "json": "1",
-                        },
+        with CAPTCHA_SOLVER_SEMAPHORE:
+            with httpx.Client(timeout=15, trust_env=False) as client:
+                data = {
+                    **params,
+                    **presets,
+                    "method": method,
+                    "key": key,
+                    "json": "1",
+                }
+                submitted = read(
+                    client.post(
+                        "https://ocr.captchaai.com/in.php",
+                        data=data,
+                        files=files,
                     )
                 )
-                if kind == "geetest_v3" and all(
-                    result.get(field) for field in ("challenge", "validate", "seccode")
+                task_id = submitted.get("request")
+                if (
+                    submitted.get("status") != 1
+                    or not isinstance(task_id, str)
+                    or not task_id
                 ):
-                    return result
-                if result.get("status") == 1 and (
-                    result.get("request") or result.get("result")
-                ):
-                    return result
-                if result.get("request") != "CAPCHA_NOT_READY":
-                    raise CaptchaAIError("CaptchaAI não conseguiu resolver o desafio.")
-            raise CaptchaAIError("Tempo limite de consulta ao CaptchaAI excedido.")
+                    raise CaptchaAIError("CaptchaAI recusou a tarefa.")
+                for attempt in range(24):
+                    time.sleep(delay if attempt == 0 else 5)
+                    result = read(
+                        client.get(
+                            "https://ocr.captchaai.com/res.php",
+                            params={
+                                "key": key,
+                                "action": "get",
+                                "id": task_id,
+                                "json": "1",
+                            },
+                        )
+                    )
+                    if kind == "geetest_v3" and all(
+                        result.get(field)
+                        for field in ("challenge", "validate", "seccode")
+                    ):
+                        return result
+                    if result.get("status") == 1 and (
+                        result.get("request") or result.get("result")
+                    ):
+                        return result
+                    if result.get("request") != "CAPCHA_NOT_READY":
+                        raise CaptchaAIError(
+                            "CaptchaAI não conseguiu resolver o desafio."
+                        )
+                raise CaptchaAIError("Tempo limite de consulta ao CaptchaAI excedido.")
     except httpx.HTTPError, ValueError:
         raise CaptchaAIError("Falha de comunicação com o CaptchaAI.") from None
 
@@ -168,33 +181,36 @@ def solve_image(image: bytes) -> str | None:
         return value.get("status") == 1, value["request"]
 
     try:
-        with httpx.Client(timeout=15, trust_env=False) as client:
-            ok, task_id = read(
-                client.post(
-                    "https://ocr.captchaai.com/in.php",
-                    data={"key": key, "method": "post", "json": "1"},
-                    files={"file": ("captcha.png", image)},
-                )
-            )
-            if not ok or not task_id:
-                raise CaptchaAIError("CaptchaAI recusou a tarefa.")
-            for _ in range(24):
-                time.sleep(5)
-                ok, result = read(
-                    client.get(
-                        "https://ocr.captchaai.com/res.php",
-                        params={
-                            "key": key,
-                            "action": "get",
-                            "id": task_id,
-                            "json": "1",
-                        },
+        with CAPTCHA_SOLVER_SEMAPHORE:
+            with httpx.Client(timeout=15, trust_env=False) as client:
+                ok, task_id = read(
+                    client.post(
+                        "https://ocr.captchaai.com/in.php",
+                        data={"key": key, "method": "post", "json": "1"},
+                        files={"file": ("captcha.png", image)},
                     )
                 )
-                if ok and result.strip():
-                    return result.strip()
-                if result != "CAPCHA_NOT_READY":
-                    raise CaptchaAIError("CaptchaAI não conseguiu resolver a imagem.")
-            raise CaptchaAIError("Tempo limite de consulta ao CaptchaAI excedido.")
+                if not ok or not task_id:
+                    raise CaptchaAIError("CaptchaAI recusou a tarefa.")
+                for _ in range(24):
+                    time.sleep(5)
+                    ok, result = read(
+                        client.get(
+                            "https://ocr.captchaai.com/res.php",
+                            params={
+                                "key": key,
+                                "action": "get",
+                                "id": task_id,
+                                "json": "1",
+                            },
+                        )
+                    )
+                    if ok and result.strip():
+                        return result.strip()
+                    if result != "CAPCHA_NOT_READY":
+                        raise CaptchaAIError(
+                            "CaptchaAI não conseguiu resolver a imagem."
+                        )
+                raise CaptchaAIError("Tempo limite de consulta ao CaptchaAI excedido.")
     except httpx.HTTPError, ValueError:
         raise CaptchaAIError("Falha de comunicação com o CaptchaAI.") from None

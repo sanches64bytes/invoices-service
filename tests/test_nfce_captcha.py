@@ -5,10 +5,16 @@ from PIL import Image
 from pydantic import SecretStr
 
 from repositories.nfces.captcha import remote_candidate
+from repositories.nfces.captcha import solve_image as lazy_solve_image
 from services.captchaai import CaptchaAIError
 
 
 class RemoteCaptchaTests(TestCase):
+    def test_solver_is_loaded_lazily(self):
+        with patch("services.captchaai.solve_image", return_value="AB12") as solve:
+            self.assertEqual(lazy_solve_image(b"image"), "AB12")
+            solve.assert_called_once_with(b"image")
+
     def test_disabled_does_not_send_image(self):
         with (
             patch(
@@ -40,3 +46,17 @@ class RemoteCaptchaTests(TestCase):
             patch("repositories.nfces.captcha.solve_image", return_value="AB12"),
         ):
             self.assertEqual(remote_candidate(Image.new("L", (100, 40)), {4}), "ab12")
+
+    def test_unexpected_solver_error_is_not_hidden(self):
+        with (
+            patch(
+                "repositories.nfces.captcha.settings.captchaai_api_key",
+                SecretStr("test"),
+            ),
+            patch(
+                "repositories.nfces.captcha.solve_image",
+                side_effect=RuntimeError("falha inesperada"),
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "falha inesperada"):
+                remote_candidate(Image.new("L", (100, 40)), {4})

@@ -1,0 +1,42 @@
+from unittest import TestCase
+from unittest.mock import patch
+
+from PIL import Image
+from pydantic import SecretStr
+
+from repositories.nfces.captcha import remote_candidate
+from services.captchaai import CaptchaAIError
+
+
+class RemoteCaptchaTests(TestCase):
+    def test_disabled_does_not_send_image(self):
+        with (
+            patch(
+                "repositories.nfces.captcha.settings.captchaai_api_key", SecretStr("")
+            ),
+            patch("repositories.nfces.captcha.solve_image") as solve,
+        ):
+            self.assertIsNone(remote_candidate(Image.new("L", (100, 40)), {4}))
+            solve.assert_not_called()
+
+    def test_failure_or_invalid_length_falls_back(self):
+        with patch(
+            "repositories.nfces.captcha.settings.captchaai_api_key", SecretStr("test")
+        ):
+            for answer in ("ABC", CaptchaAIError("falha")):
+                with patch("repositories.nfces.captcha.solve_image") as solve:
+                    if isinstance(answer, Exception):
+                        solve.side_effect = answer
+                    else:
+                        solve.return_value = answer
+                    self.assertIsNone(remote_candidate(Image.new("L", (100, 40)), {4}))
+
+    def test_valid_candidate_is_used(self):
+        with (
+            patch(
+                "repositories.nfces.captcha.settings.captchaai_api_key",
+                SecretStr("test"),
+            ),
+            patch("repositories.nfces.captcha.solve_image", return_value="AB12"),
+        ):
+            self.assertEqual(remote_candidate(Image.new("L", (100, 40)), {4}), "ab12")

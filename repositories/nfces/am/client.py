@@ -12,6 +12,7 @@ import pytesseract
 from bs4 import BeautifulSoup
 from PIL import Image, ImageOps
 
+from ..captcha import remote_candidate
 from ..proxy import ProxyConfig
 from ..result import SummaryFallbackError
 from ..sp.headers import browser_headers
@@ -124,6 +125,9 @@ def _captcha_candidates(
             response = client.get(image_url)
             response.raise_for_status()
             image_data = Image.open(BytesIO(response.content)).convert("L")
+            remote = remote_candidate(image_data, {4})
+            if remote:
+                return [remote]
             enlarged = image_data.resize(
                 (image_data.width * 4, image_data.height * 4),
                 Image.Resampling.LANCZOS,

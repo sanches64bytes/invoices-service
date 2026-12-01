@@ -13,6 +13,7 @@ import pytesseract
 from bs4 import BeautifulSoup
 from PIL import Image, ImageOps
 
+from ..captcha import remote_candidate
 from ..proxy import ProxyConfig
 from ..result import SummaryFallbackError
 from ..sp.headers import browser_headers
@@ -109,6 +110,9 @@ def _captcha_candidates(client: httpx.Client, page: BeautifulSoup) -> list[str]:
             "Não foi possível carregar o captcha da SEFAZ-BA."
         ) from exc
 
+    remote = remote_candidate(original, {4, 5})
+    if remote:
+        return [remote]
     enlarged = original.resize(
         (original.width * 4, original.height * 4), Image.Resampling.LANCZOS
     )

@@ -95,7 +95,14 @@ def _captcha(client: httpx.Client, attempts: int = 50) -> str:
             _response(response, "GET", CAPTCHA_PATH)
             response.raise_for_status()
             image = Image.open(BytesIO(response.content))
-            value = pytesseract.image_to_string(image, lang="por").strip()
+            from ..captcha import remote_candidate
+
+            remote = remote_candidate(image, {6})
+            value = (
+                remote
+                if remote and remote.isdigit()
+                else (pytesseract.image_to_string(image, lang="por").strip())
+            )
         except (httpx.HTTPError, OSError) as exc:
             logger.debug(
                 "nfce.captcha_failed attempt=%s error=%s", attempt, type(exc).__name__

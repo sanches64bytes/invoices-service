@@ -16,6 +16,7 @@ class NFCeSettings(BaseModel):
 
 
 class Settings(BaseSettings):
+    captchaai_api_key: SecretStr = SecretStr("")
     celery: CelerySettings = CelerySettings()
     nfce: NFCeSettings = NFCeSettings()
     database_url: str = "sqlite:///./data/invoice-service.db"

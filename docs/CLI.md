@@ -6,10 +6,13 @@ O CLI é construído com Typer e iniciado pelo `main.py`.
 
 ```bash
 .venv/bin/python main.py --help
+.venv/bin/python main.py version
 .venv/bin/python main.py nfce --help
 .venv/bin/python main.py nfce consult --help
 .venv/bin/python main.py tui --help
 ```
+
+O comando `version` exibe a versão do serviço definida no `pyproject.toml`.
 
 ## Consulta por chave
 

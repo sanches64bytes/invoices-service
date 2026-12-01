@@ -17,6 +17,17 @@ class AcreConsultationTests(TestCase):
 
 
 class AlagoasConsultationTests(TestCase):
+    def test_uses_action_returned_by_current_portal_form(self) -> None:
+        page = BeautifulSoup('<form action="consultarNFCe.htm"></form>', "html.parser")
+        form = page.find("form")
+        self.assertEqual(
+            al.client.urljoin(
+                f"{al.client.BASE_URL}{al.client.CONSULTATION_PATH}",
+                form.get("action"),
+            ),
+            "https://nfce.sefaz.al.gov.br/consultarNFCe.htm",
+        )
+
     def test_accepts_summary_page_from_access_key_flow(self) -> None:
         key = "27" + "0" * 42
         page = BeautifulSoup(

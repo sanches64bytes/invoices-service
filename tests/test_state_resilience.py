@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 
 from bs4 import BeautifulSoup
 
-from repositories.nfces import ac, al, am, ba
+from repositories.nfces import ac, al, am, ba, go, ms, pe
 from repositories.nfces.result import SummaryFallbackError
 
 
@@ -14,6 +14,56 @@ class AcreConsultationTests(TestCase):
     def test_retries_transient_transport_failures_with_backoff(self) -> None:
         self.assertEqual(ac.client.DEFAULT_MAX_ATTEMPTS, 5)
         self.assertEqual(ac.client.RETRY_BACKOFF_SECONDS, 1.0)
+
+
+class RecaptchaKeyFlowTests(TestCase):
+    @patch("repositories.nfces.go.client.solve_site_challenge", return_value="token")
+    @patch("repositories.nfces.go.client._request")
+    def test_go_uses_turnstile_token_in_render_request(self, request, solve) -> None:
+        response = MagicMock(content=b"<html></html>")
+        request.side_effect = [response, response]
+        go.client._query_key(MagicMock(), "52" + "0" * 42)
+
+        solve.assert_called_once()
+        self.assertEqual(
+            request.call_args.kwargs["params"]["g-recaptcha-response"], "token"
+        )
+
+    @patch("repositories.nfces.ms.client.solve_site_challenge", return_value="token")
+    @patch("repositories.nfces.ms.client._request")
+    def test_ms_submits_viewstate_and_recaptcha_token(self, request, solve) -> None:
+        start = BeautifulSoup(
+            '<form id="formListar" action="/nfce/consulta/">'
+            '<input type="hidden" name="javax.faces.ViewState" value="state">'
+            "</form>",
+            "html.parser",
+        )
+        result = BeautifulSoup("<div></div>", "html.parser")
+        request.side_effect = [start, result]
+        ms.client._query_key(MagicMock(), "50" + "0" * 42)
+
+        payload = request.call_args.kwargs["data"]
+        self.assertEqual(payload["javax.faces.ViewState"], "state")
+        self.assertEqual(payload["g-recaptcha-response"], "token")
+        self.assertEqual(payload["formListar:enter"], "formListar:enter")
+
+    @patch("repositories.nfces.pe.client.solve_site_challenge", return_value="token")
+    @patch("repositories.nfces.pe.client._request")
+    def test_pe_submits_key_and_recaptcha_token(self, request, solve) -> None:
+        request.side_effect = [
+            b'<div class="g-recaptcha" data-sitekey="site"></div>',
+            b"<nfeProc />",
+        ]
+        pe.client._query_key(MagicMock(), "26" + "0" * 42)
+
+        self.assertEqual(
+            request.call_args.kwargs["data"],
+            {
+                "tp": "C",
+                "chave": "26" + "0" * 42,
+                "g-recaptcha-response": "token",
+            },
+        )
 
 
 class AlagoasConsultationTests(TestCase):

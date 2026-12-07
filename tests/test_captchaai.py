@@ -33,10 +33,19 @@ class CaptchaAITests(TestCase):
                         "googlekey": "site",
                         "pageurl": "https://example.com",
                     },
+                    proxy_parameters={
+                        "proxy": "user:pass@proxy.example:8080",
+                        "proxytype": "HTTP",
+                    },
                 ),
                 result,
             )
             self.assertEqual(client.post.call_args.kwargs["data"]["enterprise"], "1")
+            self.assertEqual(
+                client.post.call_args.kwargs["data"]["proxy"],
+                "user:pass@proxy.example:8080",
+            )
+            self.assertEqual(client.post.call_args.kwargs["data"]["proxytype"], "HTTP")
 
     def test_missing_proxy_rejected_before_network(self):
         with (

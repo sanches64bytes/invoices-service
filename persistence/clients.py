@@ -38,8 +38,7 @@ def get_client_by_id(client_id: int) -> ClientRecord | None:
 def save_webhook(
     *, client_id: int, webhook_url: str, webhook_token: str
 ) -> ClientRecord:
-    if not webhook_url.strip():
-        raise ValueError("A URL de webhook não pode ser vazia.")
+    webhook_url = validate_webhook_url(webhook_url)
     if not webhook_token.strip():
         raise ValueError("O token do webhook não pode ser vazio.")
 
@@ -49,19 +48,18 @@ def save_webhook(
             raise ValueError(f"Cliente não encontrado: {client_id}")
         client.webhook_url = webhook_url
         client.webhook_token = webhook_token
-        client.enabled = True
         session.flush()
         return client
 
 
 def validate_webhook_url(value: str) -> str:
-    """Require an HTTPS endpoint without credentials in the URL."""
+    """Require an HTTP or HTTPS endpoint without credentials in the URL."""
 
     url = value.strip()
     try:
         parsed = urlsplit(url)
         valid = (
-            parsed.scheme == "https"
+            parsed.scheme in {"http", "https"}
             and parsed.hostname is not None
             and parsed.username is None
             and parsed.password is None
@@ -71,7 +69,9 @@ def validate_webhook_url(value: str) -> str:
     except ValueError:
         valid = False
     if not valid:
-        raise ValueError("Informe uma URL HTTPS válida, sem credenciais embutidas.")
+        raise ValueError(
+            "Informe uma URL HTTP/HTTPS válida, sem credenciais embutidas."
+        )
     return url
 
 
@@ -142,9 +142,7 @@ def update_client(
         if enabled is not None:
             client.enabled = enabled
         if webhook_url is not None:
-            if not webhook_url.strip():
-                raise ValueError("A URL de webhook não pode ser vazia.")
-            client.webhook_url = webhook_url
+            client.webhook_url = validate_webhook_url(webhook_url)
         if webhook_token is not None:
             if not webhook_token.strip():
                 raise ValueError("O token do webhook não pode ser vazio.")

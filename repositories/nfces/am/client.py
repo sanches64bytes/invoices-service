@@ -108,7 +108,10 @@ def _validate_qr(
 
 
 def _captcha_candidates(
-    client: httpx.Client, page: BeautifulSoup, attempts: int = 5
+    client: httpx.Client,
+    page: BeautifulSoup,
+    attempts: int = 5,
+    proxy: ProxyConfig | None = None,
 ) -> list[str]:
     image = page.find("img", id="imgAntiRobo")
     image_path = image.get("src") if image else None
@@ -125,7 +128,7 @@ def _captcha_candidates(
             response = client.get(image_url)
             response.raise_for_status()
             image_data = Image.open(BytesIO(response.content)).convert("L")
-            remote = remote_candidate(image_data, {4})
+            remote = remote_candidate(image_data, {4}, proxy=proxy)
             if remote:
                 return [remote]
             enlarged = image_data.resize(
@@ -164,14 +167,16 @@ def _captcha_candidates(
     return candidates
 
 
-def _query_detailed(client: httpx.Client, access_key: str) -> BeautifulSoup:
+def _query_detailed(
+    client: httpx.Client, access_key: str, proxy: ProxyConfig | None = None
+) -> BeautifulSoup:
     start = _request(client, "GET", f"{BASE_URL}{CONSULTATION_FORM_PATH}")
     action, payload = _form_fields(start)
     payload.update({"fase": "1", "txtChaveAcessoNFe": access_key})
     action_url = (
         action if action.startswith("http") else f"{BASE_URL}/nfce/{action.lstrip('/')}"
     )
-    for captcha in _captcha_candidates(client, start):
+    for captcha in _captcha_candidates(client, start, proxy=proxy):
         request_payload = {**payload, "txtCodigoImpresso": captcha}
         summary = _request(client, "POST", action_url, data=request_payload)
         if summary.select_one("iframe"):
@@ -233,7 +238,7 @@ def collect(
             if proxy:
                 options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(**options) as client:
-                detailed = _query_detailed(client, access_key)
+                detailed = _query_detailed(client, access_key, proxy)
                 return parser.parse_am_nfce_html(detailed)
         except RetryableAMError as exc:
             last_error = exc

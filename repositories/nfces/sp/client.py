@@ -88,7 +88,9 @@ def initialize_session(client: httpx.Client) -> BeautifulSoup:
     return page
 
 
-def _captcha(client: httpx.Client, attempts: int = 50) -> str:
+def _captcha(
+    client: httpx.Client, attempts: int = 50, proxy: ProxyConfig | None = None
+) -> str:
     for attempt in range(1, attempts + 1):
         try:
             response = client.get(CAPTCHA_PATH, params={"q": random.random()})
@@ -97,7 +99,7 @@ def _captcha(client: httpx.Client, attempts: int = 50) -> str:
             image = Image.open(BytesIO(response.content))
             from ..captcha import remote_candidate
 
-            remote = remote_candidate(image, {6})
+            remote = remote_candidate(image, {6}, proxy=proxy)
             value = (
                 remote
                 if remote and remote.isdigit()
@@ -208,7 +210,11 @@ def details(client: httpx.Client, payload: dict[str, Any]) -> BeautifulSoup:
 
 
 def _run(
-    client: httpx.Client, access_key: str, qr_code: str | None, fallback: bool
+    client: httpx.Client,
+    access_key: str,
+    qr_code: str | None,
+    fallback: bool,
+    proxy: ProxyConfig | None = None,
 ) -> parser.ParsedNFe:
     if qr_code:
         # A QR Code has priority over the key/captcha flow. If it fails, the
@@ -218,7 +224,8 @@ def _run(
     else:
         page = initialize_session(client)
         summary = query(
-            client, payload=query_payload(page, access_key, _captcha(client))
+            client,
+            payload=query_payload(page, access_key, _captcha(client, proxy=proxy)),
         )
     return parser.parse_nfe_html(details(client, details_payload(summary)))
 
@@ -255,7 +262,7 @@ def collect(
             with httpx.Client(
                 **client_options,
             ) as client:
-                return _run(client, access_key, qr_code, fallback)
+                return _run(client, access_key, qr_code, fallback, proxy)
         except RetryableNFCeError as exc:
             last_error = exc
             logger.warning(

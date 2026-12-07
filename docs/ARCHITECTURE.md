@@ -146,14 +146,18 @@ As alterações do schema são controladas por Alembic em `migrations/`. A camad
   Code, a chave usa o formulário WebForms com anti-robô e as abas detalhadas;
 - no CE, o QR Code valida a chave pelo endpoint `qrcodev2`; a resposta final
   detalhada usa a consulta completa JSF com captcha e `ViewState`;
-- em GO, somente o QR Code é aceito; ele abre o DANFE e o render detalhado,
-  enquanto a consulta manual pela chave usa Turnstile e não é automatizada;
-- em MS, somente o QR Code é aceito; ele retorna a DANFE resumida, enquanto a
-  consulta manual pela chave usa reCAPTCHA v2 e não é automatizada;
-- em PA, somente o QR Code é aceito; ele retorna a DANFE resumida, enquanto a
-  consulta manual pela chave usa Turnstile e não é automatizada;
-- em PE, somente o QR Code é aceito; ele retorna XML `nfeProc` detalhado,
-  enquanto a consulta manual pela chave usa reCAPTCHA e não é automatizada;
+- em GO, o QR Code abre o DANFE e o render detalhado; a consulta por chave usa
+  Turnstile e o endpoint de render XML quando o CaptchaAI está configurado;
+- em MS, o QR Code retorna a DANFE resumida e a consulta por chave usa o
+  formulário JSF com reCAPTCHA v2;
+- em PA, somente o QR Code é aceito; o endpoint público antigo foi removido e
+  a rota nova não está acessível ao cliente HTTP atual;
+- em PE, o QR Code retorna XML `nfeProc` detalhado e a consulta por chave usa o
+  formulário público com reCAPTCHA v2;
+- em RJ, os formulários de QR Code e de chave preenchem o token de reCAPTCHA
+  v2 quando o CaptchaAI está configurado e a página publica uma `sitekey`;
+- em TO, a consulta por QR Code preenche o token de reCAPTCHA disponível na
+  página antes de chamar a API JSON, quando o CaptchaAI está configurado;
 - em PR, o QR Code retorna a DANFE resumida e tem prioridade; a consulta pela
   chave usa sessão, CAPTCHA de imagem e OCR;
 - proxies são configurados por consulta e não são lidos implicitamente do

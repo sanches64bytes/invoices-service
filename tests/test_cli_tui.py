@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 import typer
 from textual.widgets import Button, Checkbox, DataTable, Input, TabbedContent, TextArea
 
+from cli.app import version
 from cli.commands.nfce import consult, write_invoice
 from cli.tui import (
     ConfirmScreen,
@@ -22,6 +23,16 @@ from cli.tui import (
 
 
 class InvoiceOutputTests(TestCase):
+    def test_version_prints_project_version(self) -> None:
+        stdout = io.StringIO()
+        with (
+            patch("cli.app.get_version", return_value="0.1.48"),
+            redirect_stdout(stdout),
+        ):
+            version()
+
+        self.assertEqual(stdout.getvalue(), "0.1.48\n")
+
     def test_output_file_is_private_and_not_overwritten(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "invoice.json"
@@ -268,14 +279,14 @@ class TextualInterfaceTests(IsolatedAsyncioTestCase):
             await pilot.pause()
             screen = app.screen
             self.assertFalse(screen.query_one("#rotate-webhook-token", Checkbox).value)
-            screen.query_one("#webhook-url", Input).value = "http://example.test/hook"
+            screen.query_one("#webhook-url", Input).value = "ftp://example.test/hook"
             screen.query_one("#save-webhook", Button).press()
             await pilot.pause()
             self.assertIsInstance(app.screen, WebhookScreen)
-            screen.query_one("#webhook-url", Input).value = "https://example.test/new"
+            screen.query_one("#webhook-url", Input).value = "http://example.test/new"
             screen.query_one("#save-webhook", Button).press()
             await pilot.pause()
-            self.assertEqual(results, [("https://example.test/new", False)])
+            self.assertEqual(results, [("http://example.test/new", False)])
 
             app.push_screen(
                 WebhookScreen("https://example.test/new", has_token=True),

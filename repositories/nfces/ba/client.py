@@ -97,7 +97,9 @@ def _captcha_url(image_path: str) -> str:
     return urljoin(f"{BASE_URL}{CONSULTATION_PATH}", image_path)
 
 
-def _captcha_candidates(client: httpx.Client, page: BeautifulSoup) -> list[str]:
+def _captcha_candidates(
+    client: httpx.Client, page: BeautifulSoup, proxy: ProxyConfig | None = None
+) -> list[str]:
     image = page.find("img", id="img_captcha")
     image_path = image.get("src") if image else None
     if not image_path:
@@ -110,7 +112,7 @@ def _captcha_candidates(client: httpx.Client, page: BeautifulSoup) -> list[str]:
             "Não foi possível carregar o captcha da SEFAZ-BA."
         ) from exc
 
-    remote = remote_candidate(original, {4, 5})
+    remote = remote_candidate(original, {4, 5}, proxy=proxy)
     if remote:
         return [remote]
     enlarged = original.resize(
@@ -183,14 +185,16 @@ def _query_by_qr(client: httpx.Client, access_key: str, qr_code: str) -> Beautif
     return page
 
 
-def _query_by_key(client: httpx.Client, access_key: str) -> BeautifulSoup:
+def _query_by_key(
+    client: httpx.Client, access_key: str, proxy: ProxyConfig | None = None
+) -> BeautifulSoup:
     start_response = _request(client, "GET", CONSULTATION_PATH)
     start = _page(start_response)
     action, payload = _form(start, CONSULTATION_PATH)
     payload.update(
         {
             "txt_chave_acesso": _format_key(access_key),
-            "txt_cod_antirobo": _captcha_candidates(client, start)[0],
+            "txt_cod_antirobo": _captcha_candidates(client, start, proxy)[0],
             "btn_consulta_completa": "Consultar",
         }
     )
@@ -260,7 +264,7 @@ def collect(
                 danfe = (
                     _query_by_qr(client, access_key, qr_code)
                     if qr_code
-                    else _query_by_key(client, access_key)
+                    else _query_by_key(client, access_key, proxy)
                 )
                 try:
                     pages = _open_tabs(client, danfe)

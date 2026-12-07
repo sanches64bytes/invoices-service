@@ -56,6 +56,7 @@ direta.
 
 ## Documentação
 
+- [Guia de integração da API](docs/INTEGRACAO.md)
 - [API v1, endpoints e schemas](docs/API.md)
 - [Arquitetura](docs/ARCHITECTURE.md)
 - [Módulos fiscais](docs/MODULES.md)

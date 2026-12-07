@@ -10,10 +10,10 @@ Status operacional das integrações estaduais nesta versão do serviço.
 | AP | Desativado | — | Integração mantida no código enquanto é estabilizada. |
 | BA | Ativo | Chave e QR Code | Chave depende de CAPTCHA/OCR e pode apresentar instabilidade. |
 | CE | Ativo | Chave e QR Code | Consulta JSF com CAPTCHA no fluxo detalhado. |
-| GO | Ativo | Somente QR Code | Consulta manual por chave protegida por Turnstile. |
-| MS | Ativo | Somente QR Code | Consulta por chave protegida por reCAPTCHA. |
-| PA | Ativo | Somente QR Code | Consulta por chave protegida por Turnstile. |
-| PE | Ativo | Somente QR Code | QR Code retorna XML detalhado. |
+| GO | Ativo | Chave e QR Code | Consulta por chave usa Turnstile quando o CaptchaAI está configurado. |
+| MS | Ativo | Chave e QR Code | Consulta por chave usa reCAPTCHA v2 quando o CaptchaAI está configurado. |
+| PA | Ativo | Somente QR Code | Endpoint público da consulta por chave removido; rota nova indisponível ao cliente HTTP. |
+| PE | Ativo | Chave e QR Code | Consulta por chave usa reCAPTCHA v2 quando o CaptchaAI está configurado. |
 | PR | Ativo | Chave e QR Code | Chave usa CAPTCHA de imagem e OCR. |
 | RJ | Ativo | Chave e QR Code | QR valida a chave; detalhamento segue por chave. |
 | RO | Ativo | Chave e QR Code | CAPTCHA de imagem e consulta detalhada. |

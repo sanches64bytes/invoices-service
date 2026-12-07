@@ -1,7 +1,7 @@
 [project]
 name = "invoice-service"
-version = "0.1.47"
-description = "Add your description here"
+version = "0.1.52"
+description = "Serviço de consulta assíncrona e normalização de NFC-e"
 readme = "README.md"
 authors = [
     { email = "joaovictorsanchesandradeestuda@gmail.com" }
@@ -9,24 +9,28 @@ authors = [
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.15.0",
-    "celery[redis]>=5.7.0",
     "beautifulsoup4>=4.14.0",
+    "celery[redis]>=5.7.0",
+    "fastapi>=0.165.0",
     "httpx[http2]>=0.28.1",
+    "kombu>=5.7.0",
     "pillow>=12.0.0",
+    "psycopg[binary]>=3.2.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
     "pytesseract>=0.3.13",
     "python-dateutil>=2.9.0",
-    "typer>=0.16.0",
-    "fastapi>=0.165.0",
-    "pydantic-settings>=2.16.3",
-    "psycopg[binary]>=3.2.0",
+    "redis>=8.2.0",
     "sqlalchemy>=2.0.0",
-    "uvicorn>=0.54.0",
     "textual>=8.2.8,<9",
+    "typer>=0.16.0",
+    "uvicorn>=0.54.0",
 ]
 
 [dependency-groups]
 dev = [
     "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
 

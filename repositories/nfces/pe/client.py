@@ -5,7 +5,9 @@ from collections.abc import Callable
 from typing import Any
 
 import httpx
+from bs4 import BeautifulSoup
 
+from ..captcha import solve_site_challenge
 from ..proxy import ProxyConfig
 from ..sp.headers import browser_headers
 from ..sp.parser import ParsedNFe
@@ -14,7 +16,6 @@ from .errors import (
     PEConsultationExhaustedError,
     PEInvalidAccessKeyError,
     PEPortalPageError,
-    PEQRCodeRequiredError,
     RetryablePEError,
 )
 
@@ -23,6 +24,8 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 BASE_URL = "https://nfce.sefaz.pe.gov.br"
 QR_PATH = "/nfce/consulta"
+KEY_PATH = "/nfce-web/entradaConsNfce?tp=C"
+KEY_SUBMIT_PATH = "/nfce-web/consNfce"
 
 
 def _request(client: httpx.Client, **kwargs: Any) -> bytes:
@@ -41,6 +44,30 @@ def _request(client: httpx.Client, **kwargs: Any) -> bytes:
     return response.content
 
 
+def _query_key(
+    client: httpx.Client, access_key: str, proxy: ProxyConfig | None = None
+) -> bytes:
+    start = _request(client, method="GET", url=KEY_PATH)
+    page = BeautifulSoup(start, "html.parser")
+    token = solve_site_challenge(
+        page,
+        "https://nfce.sefaz.pe.gov.br/nfce/consulta",
+        proxy=proxy,
+    )
+    if not token:
+        raise PEPortalPageError("Não foi possível obter o token reCAPTCHA da SEFAZ-PE.")
+    return _request(
+        client,
+        method="POST",
+        url=KEY_SUBMIT_PATH,
+        data={
+            "tp": "C",
+            "chave": access_key,
+            "g-recaptcha-response": token,
+        },
+    )
+
+
 def collect(
     access_key: str,
     qr_code: str | None = None,
@@ -51,14 +78,9 @@ def collect(
     proxies: tuple[ProxyConfig, ...] = (),
     on_attempt: Callable[[int], None] | None = None,
 ) -> ParsedNFe:
-    """Consult the complete PE NFC-e XML through its QR Code only."""
+    """Consult the complete PE NFC-e XML through QR Code or access key."""
 
     del fallback
-    if not qr_code:
-        raise PEQRCodeRequiredError(
-            "A consulta de NFC-e em Pernambuco exige o QR Code; a consulta "
-            "manual pela chave usa reCAPTCHA e não é automatizada."
-        )
     attempts = max(1, min(max_attempts, 5))
     last_error: RetryablePEError | None = None
     for attempt in range(1, attempts + 1):
@@ -75,6 +97,9 @@ def collect(
             if proxy:
                 options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(**options) as client:
+                if not qr_code:
+                    content = _query_key(client, access_key, proxy)
+                    return parser.parse_pe_nfce_xml(content, access_key)
                 content = _request(
                     client, method="GET", url=QR_PATH, params={"p": qr_code}
                 )

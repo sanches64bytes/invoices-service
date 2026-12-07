@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 from bs4 import BeautifulSoup
 
+from ..captcha import solve_site_challenge
 from ..proxy import ProxyConfig
 from ..sp.headers import browser_headers
 from ..sp.parser import ParsedNFe
@@ -16,7 +17,6 @@ from .errors import (
     MSConsultationExhaustedError,
     MSInvalidAccessKeyError,
     MSPortalPageError,
-    MSQRCodeRequiredError,
     RetryableMSError,
 )
 
@@ -25,6 +25,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 BASE_URL = "https://www.dfe.ms.gov.br"
 QR_PATH = "/nfce/qrcode/"
+KEY_PATH = "/nfce/consulta/"
 
 
 def _request(
@@ -66,6 +67,47 @@ def _validate_result(page: BeautifulSoup, access_key: str) -> None:
         raise MSPortalPageError("A SEFAZ-MS não retornou o resumo da NFC-e.")
 
 
+def _form_fields(page: BeautifulSoup) -> dict[str, str]:
+    form = page.select_one("form#formListar")
+    if form is None:
+        raise MSPortalPageError("A SEFAZ-MS não retornou o formulário de consulta.")
+    fields: dict[str, str] = {}
+    for node in form.select("input[type='hidden']"):
+        name = node.get("name")
+        if name:
+            fields[name] = node.get("value", "")
+    return fields
+
+
+def _form_action(page: BeautifulSoup) -> str:
+    form = page.select_one("form#formListar")
+    action = form.get("action") if form else None
+    return action or KEY_PATH
+
+
+def _query_key(
+    client: httpx.Client, access_key: str, proxy: ProxyConfig | None = None
+) -> BeautifulSoup:
+    start = _request(client, "GET", KEY_PATH)
+    token = solve_site_challenge(
+        start,
+        "https://www.dfe.ms.gov.br/nfce/consulta/",
+        proxy=proxy,
+    )
+    if not token:
+        raise MSPortalPageError("Não foi possível obter o token reCAPTCHA da SEFAZ-MS.")
+    payload = _form_fields(start)
+    payload.update(
+        {
+            "formListar:j_idt24": "1",
+            "formListar:j_idt29": access_key,
+            "g-recaptcha-response": token,
+            "formListar:enter": "formListar:enter",
+        }
+    )
+    return _request(client, "POST", _form_action(start), data=payload)
+
+
 def collect(
     access_key: str,
     qr_code: str | None = None,
@@ -76,14 +118,9 @@ def collect(
     proxies: tuple[ProxyConfig, ...] = (),
     on_attempt: Callable[[int], None] | None = None,
 ) -> ParsedNFe:
-    """Consult the MS NFC-e through its QR Code only."""
+    """Consult the MS NFC-e through its QR Code or access key."""
 
     del fallback
-    if not qr_code:
-        raise MSQRCodeRequiredError(
-            "A consulta de NFC-e no Mato Grosso do Sul exige o QR Code; "
-            "a consulta pela chave usa reCAPTCHA e não é automatizada."
-        )
     attempts = max(1, min(max_attempts, 5))
     last_error: RetryableMSError | None = None
     for attempt in range(1, attempts + 1):
@@ -101,6 +138,10 @@ def collect(
             if proxy:
                 options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(**options) as client:
+                if not qr_code:
+                    page = _query_key(client, access_key, proxy)
+                    _validate_result(page, access_key)
+                    return parser.parse_ms_nfce_html(page)
                 page = _request(client, "GET", QR_PATH, params={"p": qr_code})
                 _validate_result(page, access_key)
                 return parser.parse_ms_nfce_html(page, qr_code=qr_code)

@@ -77,7 +77,9 @@ def _format_key(access_key: str) -> str:
     return " ".join(access_key[index : index + 4] for index in range(0, 44, 4))
 
 
-def _captcha_candidates(page: BeautifulSoup) -> list[str]:
+def _captcha_candidates(
+    page: BeautifulSoup, proxy: ProxyConfig | None = None
+) -> list[str]:
     image = page.find("img", id="img")
     source = image.get("src") if image else None
     if not source or "," not in source:
@@ -91,7 +93,7 @@ def _captcha_candidates(page: BeautifulSoup) -> list[str]:
             "Não foi possível carregar o captcha da SEFAZ-AC."
         ) from exc
 
-    remote = remote_candidate(original, {6})
+    remote = remote_candidate(original, {6}, proxy=proxy)
     if remote:
         return [remote]
     enlarged = original.resize(
@@ -126,7 +128,9 @@ def _captcha_candidates(page: BeautifulSoup) -> list[str]:
     return candidates
 
 
-def _query_summary(client: httpx.Client, access_key: str) -> BeautifulSoup:
+def _query_summary(
+    client: httpx.Client, access_key: str, proxy: ProxyConfig | None = None
+) -> BeautifulSoup:
     initial = _request(client, "GET", CONSULTATION_PATH)
     action = _form_action(initial, "consulta_nfce", CONSULTATION_PATH)
     fields = _hidden_fields(initial, "consulta_nfce")
@@ -143,7 +147,7 @@ def _query_summary(client: httpx.Client, access_key: str) -> BeautifulSoup:
             "javax.faces.partial.ajax": "true",
         }
     )
-    for captcha in _captcha_candidates(initial):
+    for captcha in _captcha_candidates(initial, proxy):
         request_fields = {**fields, "j_idt15": captcha}
         _request(
             client,
@@ -215,7 +219,7 @@ def collect(
             if proxy:
                 options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(**options) as client:
-                summary = _query_summary(client, access_key)
+                summary = _query_summary(client, access_key, proxy)
                 detailed = _query_detailed(client, summary)
                 return parser.parse_ac_nfce_html(detailed, access_key)
         except RetryableACError as exc:

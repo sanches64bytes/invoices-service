@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 from bs4 import BeautifulSoup
 
+from ..captcha import solve_site_challenge
 from ..proxy import ProxyConfig
 from ..sp.headers import browser_headers
 from ..sp.parser import ParsedNFe
@@ -14,7 +15,6 @@ from . import parser
 from .errors import (
     GOConsultationExhaustedError,
     GOPortalPageError,
-    GOQRCodeRequiredError,
     RetryableGOError,
 )
 
@@ -24,6 +24,8 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 BASE_URL = "https://nfeweb.sefaz.go.gov.br/nfeweb"
 QR_PATH = "/sites/nfce/danfeNFCe"
 DETAIL_PATH = "/sites/nfce/render/NFCe"
+KEY_PATH = "/sites/nfe/consulta-completa"
+RENDER_PATH = "/sites/nfce/render/xml-consulta-completa"
 
 
 def _request(
@@ -50,6 +52,32 @@ def _validate_qr_page(page: BeautifulSoup, access_key: str) -> None:
         raise GOPortalPageError("O QR Code não retornou uma NFC-e válida na SEFAZ-GO.")
 
 
+def _query_key(
+    client: httpx.Client, access_key: str, proxy: ProxyConfig | None = None
+) -> BeautifulSoup:
+    start = BeautifulSoup(
+        _request(client, "GET", KEY_PATH).content,
+        "html.parser",
+    )
+    token = solve_site_challenge(
+        start,
+        "https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfe/consulta-completa",
+        kind="turnstile",
+        proxy=proxy,
+    )
+    if not token:
+        raise GOPortalPageError("Não foi possível obter o token Turnstile da SEFAZ-GO.")
+    return BeautifulSoup(
+        _request(
+            client,
+            "GET",
+            RENDER_PATH,
+            params={"g-recaptcha-response": token, "chaveAcesso": access_key},
+        ).content,
+        "html.parser",
+    )
+
+
 def collect(
     access_key: str,
     qr_code: str | None = None,
@@ -60,14 +88,9 @@ def collect(
     proxies: tuple[ProxyConfig, ...] = (),
     on_attempt: Callable[[int], None] | None = None,
 ) -> ParsedNFe:
-    """Consult a detailed Goiás NFC-e through its QR Code."""
+    """Consult a detailed Goiás NFC-e through QR Code or access key."""
 
     del fallback
-    if not qr_code:
-        raise GOQRCodeRequiredError(
-            "A consulta de NFC-e em Goiás exige o QR Code; a consulta por chave "
-            "usa Cloudflare Turnstile e não é automatizada."
-        )
     attempts = max(1, min(max_attempts, 5))
     last_error: RetryableGOError | None = None
     for attempt in range(1, attempts + 1):
@@ -85,6 +108,9 @@ def collect(
             if proxy:
                 options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(**options) as client:
+                if not qr_code:
+                    page = _query_key(client, access_key, proxy)
+                    return parser.parse_go_nfce_html(page, access_key)
                 qr_page = BeautifulSoup(
                     _request(client, "GET", QR_PATH, params={"p": qr_code}).content,
                     "html.parser",

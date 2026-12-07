@@ -11,6 +11,7 @@ from .database import SessionLocal
 from .models import ConsultationRecord
 
 logger = logging.getLogger(__name__)
+PUBLIC_ERROR_MESSAGE = "A consulta não pôde ser concluída."
 
 
 def create_consultation(
@@ -71,7 +72,7 @@ def fail_consultation(
             "status": "FAILURE",
             "response_status": "failed",
             "error_type": type(exc).__name__,
-            "error_message": str(exc),
+            "error_message": PUBLIC_ERROR_MESSAGE,
         },
     )
 

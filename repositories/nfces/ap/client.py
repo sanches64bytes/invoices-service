@@ -60,7 +60,9 @@ def _request(
     return response
 
 
-def _captcha_candidates(client: httpx.Client) -> list[str]:
+def _captcha_candidates(
+    client: httpx.Client, proxy: ProxyConfig | None = None
+) -> list[str]:
     try:
         response = _request(client, "GET", CAPTCHA_PATH)
         original = Image.open(BytesIO(response.content)).convert("L")
@@ -69,7 +71,7 @@ def _captcha_candidates(client: httpx.Client) -> list[str]:
             "Não foi possível carregar o captcha da SEFAZ-AP."
         ) from exc
 
-    remote = remote_candidate(original, {4})
+    remote = remote_candidate(original, {4}, proxy=proxy)
     if remote:
         return [remote]
     enlarged = original.resize(
@@ -120,6 +122,7 @@ def _query(
     client: httpx.Client,
     access_key: str,
     captcha_rotations: int = CAPTCHA_ROTATIONS,
+    proxy: ProxyConfig | None = None,
 ) -> BeautifulSoup:
     """Query the portal, rotating the captcha session when OCR fails."""
 
@@ -132,7 +135,7 @@ def _query(
             CONSULTATION_PATH,
             params={"limparSessao": "true", "chNFe": access_key},
         )
-        candidates = _captcha_candidates(client)
+        candidates = _captcha_candidates(client, proxy)
         captcha = candidates[0]
         logger.debug(
             "ap_nfce.captcha_rotation rotation=%s/%s candidates=%s",
@@ -197,7 +200,7 @@ def collect(
             if proxy:
                 options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(**options) as client:
-                page = _query(client, access_key)
+                page = _query(client, access_key, proxy=proxy)
                 return parser.parse_ap_nfce_html(page, access_key)
         except RetryableAPError as exc:
             last_error = exc

@@ -184,8 +184,8 @@ retorna diretamente uma DANFE NFC-e em HTML, com emitente, item, totais,
 pagamento, consumidor, chave, protocolo e informações da SEFAZ.
 
 O prefixo `50` identifica o MS e a integração é controlada pelo registro
-`nfce.ms.enabled`. A consulta somente pela chave não é automatizada porque o
-portal normal exige Google reCAPTCHA v2 e sessão JSF.
+`nfce.ms.enabled`. A consulta pela chave usa a sessão JSF e o Google reCAPTCHA
+v2 quando o CaptchaAI está configurado.
 
 ### Pará
 
@@ -195,8 +195,9 @@ diretamente a DANFE NFC-e resumida em HTML, sem captcha para o payload de
 versão 2 observado na captura.
 
 O prefixo `15` identifica o Pará e a integração é controlada pelo registro
-`nfce.pa.enabled`. A consulta somente pela chave não é automatizada porque o
-portal exige Cloudflare Turnstile.
+`nfce.pa.enabled`. A consulta somente pela chave permanece indisponível porque
+o endpoint público anterior foi removido e a rota nova não está acessível ao
+cliente HTTP atual.
 
 ### Pernambuco
 
@@ -205,8 +206,8 @@ retorna diretamente um XML `nfeProc` completo, com assinatura, protocolo,
 produtos, tributos, pagamentos e informações específicas de combustíveis.
 
 O prefixo `26` identifica Pernambuco e a integração é controlada pelo registro
-`nfce.pe.enabled`. A consulta manual pela chave usa Google reCAPTCHA e não é
-automatizada.
+`nfce.pe.enabled`. A consulta manual pela chave usa o formulário público com
+Google reCAPTCHA v2 quando o CaptchaAI está configurado.
 
 ### Paraná
 

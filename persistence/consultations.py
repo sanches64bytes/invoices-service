@@ -12,6 +12,34 @@ from .models import ConsultationRecord
 
 logger = logging.getLogger(__name__)
 PUBLIC_ERROR_MESSAGE = "A consulta não pôde ser concluída."
+PUBLIC_NOT_FOUND_MESSAGE = "A NFC-e não foi encontrada na SEFAZ."
+INVOICE_NOT_FOUND_TYPES = frozenset(
+    {
+        "InvoiceNotFoundError",
+        "ALInvoiceNotFoundError",
+        "AMInvoiceNotFoundError",
+        "BAInvoiceNotFoundError",
+        "CEInvoiceNotFoundError",
+        "RJInvoiceNotFoundError",
+    }
+)
+
+
+def public_error_code(error_type: str) -> str:
+    """Return a stable, safe code for consultation consumers."""
+    return (
+        "invoice_not_found"
+        if error_type in INVOICE_NOT_FOUND_TYPES
+        else "consultation_failed"
+    )
+
+
+def public_error_message(error_type: str) -> str:
+    return (
+        PUBLIC_NOT_FOUND_MESSAGE
+        if public_error_code(error_type) == "invoice_not_found"
+        else PUBLIC_ERROR_MESSAGE
+    )
 
 
 def create_consultation(
@@ -72,7 +100,7 @@ def fail_consultation(
             "status": "FAILURE",
             "response_status": "failed",
             "error_type": type(exc).__name__,
-            "error_message": PUBLIC_ERROR_MESSAGE,
+            "error_message": public_error_message(type(exc).__name__),
         },
     )
 

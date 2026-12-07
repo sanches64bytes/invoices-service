@@ -14,6 +14,8 @@ from persistence.consultations import (
     fail_consultation,
     get_consultation,
     list_consultations,
+    public_error_code,
+    public_error_message,
 )
 from persistence.models import ClientRecord
 from persistence.settings import get_state_enabled
@@ -86,7 +88,16 @@ def _consultation_response(record: Any) -> dict[str, Any]:
     if record.result_json:
         response["result"] = json.loads(record.result_json)
     if record.error_type:
-        error = {"type": record.error_type, "message": record.error_message or ""}
+        code = public_error_code(record.error_type)
+        error = {
+            "type": record.error_type,
+            "code": code,
+            "message": (
+                public_error_message(record.error_type)
+                if code == "invoice_not_found"
+                else record.error_message or ""
+            ),
+        }
         response["detail_error" if record.status == "SUCCESS" else "error"] = error
     return response
 

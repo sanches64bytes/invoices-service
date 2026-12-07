@@ -7,11 +7,12 @@ from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError
 from config.celery import app
 from persistence import init_db
 from persistence.consultations import (
-    PUBLIC_ERROR_MESSAGE,
     complete_consultation,
     create_consultation,
     fail_consultation,
     get_consultation,
+    public_error_code,
+    public_error_message,
     safe_update,
 )
 from repositories.nfces.support import STATE_BY_CODE, response_type_for_state
@@ -146,7 +147,9 @@ def consult_nfce_task(
             def on_partial(detail_error: Exception) -> None:
                 metadata["response_type"] = "summary"
                 metadata["error_type"] = type(detail_error).__name__
-                metadata["error_message"] = PUBLIC_ERROR_MESSAGE
+                metadata["error_message"] = public_error_message(
+                    type(detail_error).__name__
+                )
 
             invoice = consult_nfce(
                 NFCeQuery.from_values(access_key=access_key, qr_code=qr_code),
@@ -192,7 +195,8 @@ def consult_nfce_task(
                 "finished_at": metadata["finished_at"],
                 "error": {
                     "type": type(exc).__name__,
-                    "message": PUBLIC_ERROR_MESSAGE,
+                    "code": public_error_code(type(exc).__name__),
+                    "message": public_error_message(type(exc).__name__),
                 },
             },
         )
@@ -214,6 +218,7 @@ def consult_nfce_task(
             "detail_error": (
                 {
                     "type": metadata["error_type"],
+                    "code": public_error_code(str(metadata["error_type"])),
                     "message": metadata["error_message"],
                 }
                 if metadata["error_type"]

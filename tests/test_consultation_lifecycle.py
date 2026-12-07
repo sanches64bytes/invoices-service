@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
+from bs4 import BeautifulSoup
 from fastapi import HTTPException, Response
 from kombu.exceptions import OperationalError
 from sqlalchemy import create_engine
@@ -9,11 +10,17 @@ from sqlalchemy.exc import OperationalError as DatabaseOperationalError
 from sqlalchemy.orm import sessionmaker
 
 from api.health import health
-from api.v1.nfce.routes import create_consultation
-from api.v1.nfce.schemas import ConsultationRequest
-from persistence.consultations import PUBLIC_ERROR_MESSAGE, fail_consultation
+from api.v1.nfce.routes import _consultation_response, create_consultation
+from api.v1.nfce.schemas import ConsultationRequest, ConsultationStatusResponse
+from persistence.consultations import (
+    PUBLIC_ERROR_MESSAGE,
+    PUBLIC_NOT_FOUND_MESSAGE,
+    fail_consultation,
+)
 from persistence.metrics import ConsultationHealthMetrics
 from persistence.models import ConsultationRecord
+from repositories.nfces.sp.client import _portal_error
+from repositories.nfces.sp.errors import InvoiceNotFoundError
 from services.tasks import consult_nfce_task
 
 
@@ -76,6 +83,70 @@ class ConsultationPublicationTests(TestCase):
 
 
 class WorkerTests(TestCase):
+    def test_portal_success_response_can_mean_invoice_not_found(self) -> None:
+        page = BeautifulSoup(
+            "<html><body>Documento Fiscal (NFC-e) Inexistente</body></html>",
+            "html.parser",
+        )
+        with self.assertRaises(InvoiceNotFoundError):
+            _portal_error(page)
+
+    def test_missing_invoice_is_failed_with_public_code(self) -> None:
+        with (
+            patch("services.tasks.init_db"),
+            patch(
+                "services.tasks.get_consultation",
+                return_value=SimpleNamespace(status="PENDING"),
+            ),
+            patch("services.tasks.safe_update"),
+            patch("services.tasks.NFCeQuery.from_values"),
+            patch(
+                "services.tasks.consult_nfce",
+                side_effect=InvoiceNotFoundError("detalhe interno"),
+            ),
+            patch("services.tasks.fail_consultation") as fail,
+            patch("services.tasks.complete_consultation") as complete,
+            patch("services.tasks.dispatch_webhook") as webhook,
+            patch.object(consult_nfce_task, "update_state"),
+        ):
+            result = consult_nfce_task.apply(
+                args=("35" + "0" * 42,), task_id="test-task"
+            )
+
+        self.assertTrue(result.failed())
+        fail.assert_called_once()
+        complete.assert_not_called()
+        error = webhook.call_args.args[1]["error"]
+        self.assertEqual(error["code"], "invoice_not_found")
+        self.assertEqual(error["message"], PUBLIC_NOT_FOUND_MESSAGE)
+
+    def test_not_found_persistence_and_polling_are_consistent(self) -> None:
+        engine = create_engine("sqlite:///:memory:")
+        ConsultationRecord.__table__.create(engine)
+        sessions = sessionmaker(bind=engine, expire_on_commit=False)
+        with sessions.begin() as session:
+            session.add(
+                ConsultationRecord(
+                    task_id="test-task",
+                    access_key="35" + "0" * 42,
+                    state="SP",
+                )
+            )
+        with patch("persistence.consultations.SessionLocal", sessions):
+            fail_consultation("test-task", {}, InvoiceNotFoundError("detalhe interno"))
+        with sessions() as session:
+            record = session.get(ConsultationRecord, "test-task")
+            self.assertEqual(record.status, "FAILURE")
+            self.assertEqual(record.error_message, PUBLIC_NOT_FOUND_MESSAGE)
+            response = ConsultationStatusResponse.model_validate(
+                _consultation_response(record)
+            )
+            self.assertEqual(response.response_status, "failed")
+            self.assertEqual(response.error.code, "invoice_not_found")
+            self.assertEqual(response.error.message, PUBLIC_NOT_FOUND_MESSAGE)
+            self.assertIsNone(response.result)
+        engine.dispose()
+
     def test_consultation_is_redelivered_after_worker_loss(self) -> None:
         self.assertTrue(consult_nfce_task.acks_late)
         self.assertTrue(consult_nfce_task.reject_on_worker_lost)

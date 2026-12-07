@@ -1,7 +1,7 @@
 # API v1
 
 Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
-serviço é `v0.1.52`.
+serviço é `v0.1.53`.
 
 Os workers usam o pool global de proxies configurado em `config proxy` ou no
 TUI. Cada consulta começa pelo próximo proxy ativo; sem proxies ativos, usa
@@ -135,7 +135,9 @@ Schemas internos:
 - `ModuleSupport`: módulo, documento, UFs e formas de consulta;
 - `StateSupport`: UF, status, versão do documento, nível de resposta, formas
   de entrada, uso do QR Code e tipo de fallback disponível;
-- `ConsultationError`: `type` e `message` de uma falha.
+- `ConsultationError`: `type`, `code` e `message` de uma falha. O código
+  estável é `invoice_not_found` quando a SEFAZ informa que a nota não existe,
+  ou `consultation_failed` para outras falhas.
 
 Exemplo:
 
@@ -278,7 +280,10 @@ de falha, `result` é substituído por `error`, contendo `type` e `message`.
 O serviço considera o webhook entregue com resposta HTTP `2xx`. Falhas de
 entrega são registradas sem alterar o resultado da tarefa.
 
-Em `FAILURE`, `error` contém o tipo e a mensagem da falha:
+Em `FAILURE`, `error` contém tipo, código estável e mensagem da falha. A
+consulta pode ter sido aceita com HTTP `202` e respondido no portal sem erro
+de transporte, mas terminar em `FAILURE` porque a nota não existe. O GET de
+polling continua retornando HTTP `200` nesse caso:
 
 ```json
 {
@@ -291,6 +296,7 @@ Em `FAILURE`, `error` contém o tipo e a mensagem da falha:
   "attempts": 3,
   "error": {
     "type": "AMCaptchaError",
+    "code": "consultation_failed",
     "message": "A consulta não pôde ser concluída."
   }
 }

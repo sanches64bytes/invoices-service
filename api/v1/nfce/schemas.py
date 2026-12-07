@@ -138,6 +138,9 @@ class ConsultationError(BaseModel):
     """Structured error returned when a consultation fails."""
 
     type: str = Field(description="Python/domain exception type.")
+    code: Literal["invoice_not_found", "consultation_failed"] = Field(
+        description="Stable error code for client-side handling."
+    )
     message: str = Field(description="Human-readable failure description.")
 
 

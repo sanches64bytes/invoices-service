@@ -1,6 +1,6 @@
 [project]
 name = "invoice-service"
-version = "0.1.52"
+version = "0.1.53"
 description = "Serviço de consulta assíncrona e normalização de NFC-e"
 readme = "README.md"
 authors = [

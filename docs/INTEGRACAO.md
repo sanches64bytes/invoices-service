@@ -1,7 +1,7 @@
 # Guia de integração da API de NFC-e
 
 Este guia é para sistemas que enviam NFC-e ao serviço e consomem o resultado.
-Versão do serviço: `v0.1.52`. Versão do schema JSON: `1.0`.
+Versão do serviço: `v0.1.53`. Versão do schema JSON: `1.0`.
 O contrato completo e interativo está em `/openapi.json`, `/docs` e `/redoc`.
 
 ## Visão geral
@@ -194,8 +194,32 @@ cálculos fiscais. Dados resumidos podem ter vários campos ausentes ou `null`.
 Uma consulta pode terminar em `completed` com `response_type: "summary"` e
 `detail_error`: o detalhamento falhou, mas o QR Code forneceu um resultado
 resumido válido. Nesse caso, processe `result` segundo a necessidade do seu
-sistema. Em `failed`, `error` informa `type` e uma mensagem pública genérica;
-os detalhes internos do portal não são expostos.
+sistema. Em `failed`, `error` informa `type`, `code` e uma mensagem pública;
+os detalhes internos do portal não são expostos. Use `error.code` para decisões:
+`invoice_not_found` indica que o portal informou que a nota não existe;
+`consultation_failed` cobre falhas técnicas, CAPTCHA, entrada recusada e
+respostas inconclusivas. Um HTTP `200` do portal estadual não comprova a
+existência da nota; o resultado fiscal só é sucesso após a validação do
+conteúdo retornado.
+
+Exemplo de erro no polling quando a SEFAZ informa que a nota não existe
+(o endpoint de polling ainda responde HTTP `200`):
+
+```json
+{
+  "status": "FAILURE",
+  "response_status": "failed",
+  "result": null,
+  "error": {
+    "type": "InvoiceNotFoundError",
+    "code": "invoice_not_found",
+    "message": "A NFC-e não foi encontrada na SEFAZ."
+  }
+}
+```
+
+O exemplo mostra apenas os campos decisivos; a resposta real inclui os
+demais campos de acompanhamento e `schema_version`.
 
 Faça polling com intervalo progressivo, por exemplo 2, 4, 8 e depois até 15
 segundos, e defina um prazo máximo no seu cliente. Se o prazo local acabar,
@@ -261,7 +285,7 @@ while time.monotonic() < deadline:
         # Processe consultation["result"] em armazenamento protegido.
         break
     if state == "failed":
-        print("Falhou; tipo:", consultation["error"]["type"])
+        print("Falhou; código:", consultation["error"]["code"])
         break
     delay = min(delay * 2, 15)
 else:
@@ -327,8 +351,8 @@ Eventos possíveis: `consultation.completed` e `consultation.failed`. No corpo,
 `status` usa `completed` ou `failed` (diferente de `SUCCESS`/`FAILURE` do
 polling). Ambos contêm `schema_version`, `event`, `task_id`, `state`,
 `response_type`, `attempts` e timestamps. Sucesso inclui `result` e
-`detail_error` (que pode ser `null`); falha inclui `error` com `type` e
-`message`.
+`detail_error` (que pode ser `null`); falha inclui `error` com `type`, `code`
+e `message`.
 
 Exemplo de falha:
 
@@ -346,6 +370,7 @@ Exemplo de falha:
   "finished_at": "2026-12-07T12:00:15+00:00",
   "error": {
     "type": "ExampleConsultationError",
+    "code": "consultation_failed",
     "message": "A consulta não pôde ser concluída."
   }
 }

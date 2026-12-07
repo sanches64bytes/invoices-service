@@ -1,8 +1,12 @@
+import json
 from datetime import UTC, datetime
+
+from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError
 
 from config.celery import app
 from persistence import init_db
 from persistence.consultations import (
+    PUBLIC_ERROR_MESSAGE,
     complete_consultation,
     create_consultation,
     fail_consultation,
@@ -57,7 +61,16 @@ def solve_captcha_image_task(
     return solve_image(image, proxy_parameters=proxy_parameters)
 
 
-@app.task(bind=True, name="services.tasks.consult_nfce")
+@app.task(
+    bind=True,
+    name="services.tasks.consult_nfce",
+    acks_late=True,
+    reject_on_worker_lost=True,
+    autoretry_for=(OperationalError, InterfaceError, TimeoutError),
+    retry_backoff=True,
+    retry_backoff_max=60,
+    max_retries=None,
+)
 def consult_nfce_task(
     task,
     access_key: str,
@@ -72,7 +85,6 @@ def consult_nfce_task(
     client_id = client_id or request_headers.get("client_id")
     if client_id is not None:
         client_id = int(client_id)
-    init_db()
     state = STATE_BY_CODE.get(access_key[:2], access_key[:2])
     metadata: dict[str, object] = {
         "state": state,
@@ -85,16 +97,6 @@ def consult_nfce_task(
         "error_message": None,
     }
     task_id = task.request.id
-    if get_consultation(task_id) is None:
-        create_consultation(
-            task_id=task_id,
-            client_id=client_id,
-            access_key=access_key,
-            qr_code=qr_code,
-            state=str(metadata["state"]),
-            submitted_at=str(metadata["submitted_at"]),
-            response_type=str(metadata["response_type"]),
-        )
 
     def on_attempt(attempt: int) -> None:
         metadata["attempts"] = attempt
@@ -105,6 +107,23 @@ def consult_nfce_task(
         )
 
     try:
+        init_db()
+        record = get_consultation(task_id)
+        if record is not None and record.status == "SUCCESS":
+            return {
+                "metadata": metadata,
+                "data": json.loads(record.result_json) if record.result_json else {},
+            }
+        if record is None:
+            create_consultation(
+                task_id=task_id,
+                client_id=client_id,
+                access_key=access_key,
+                qr_code=qr_code,
+                state=str(metadata["state"]),
+                submitted_at=str(metadata["submitted_at"]),
+                response_type=str(metadata["response_type"]),
+            )
         task.update_state(state="STARTED", meta=metadata)
         safe_update(
             task_id,
@@ -118,19 +137,21 @@ def consult_nfce_task(
         def on_partial(detail_error: Exception) -> None:
             metadata["response_type"] = "summary"
             metadata["error_type"] = type(detail_error).__name__
-            metadata["error_message"] = str(detail_error)
+            metadata["error_message"] = PUBLIC_ERROR_MESSAGE
 
         invoice = consult_nfce(
             NFCeQuery.from_values(access_key=access_key, qr_code=qr_code),
             on_attempt=on_attempt,
             on_partial=on_partial,
         )
+        data = serialize_invoice(invoice)
+        metadata["finished_at"] = _now()
+        complete_consultation(task_id, metadata, data)
+    except OperationalError, InterfaceError, TimeoutError:
+        raise
     except Exception as exc:
         metadata["finished_at"] = _now()
-        try:
-            fail_consultation(task_id, metadata, exc)
-        except Exception:
-            safe_update(task_id, metadata)
+        fail_consultation(task_id, metadata, exc)
         dispatch_webhook(
             client_id,
             {
@@ -144,13 +165,13 @@ def consult_nfce_task(
                 "submitted_at": metadata["submitted_at"],
                 "started_at": metadata["started_at"],
                 "finished_at": metadata["finished_at"],
-                "error": {"type": type(exc).__name__, "message": str(exc)},
+                "error": {
+                    "type": type(exc).__name__,
+                    "message": PUBLIC_ERROR_MESSAGE,
+                },
             },
         )
         raise
-    metadata["finished_at"] = _now()
-    data = serialize_invoice(invoice)
-    complete_consultation(task_id, metadata, data)
     dispatch_webhook(
         client_id,
         {

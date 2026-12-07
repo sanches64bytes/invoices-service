@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from base64 import urlsafe_b64decode, urlsafe_b64encode
 from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
@@ -33,6 +34,7 @@ from .schemas import (
 )
 
 router = APIRouter(prefix="/nfces", tags=["NFC-e"])
+logger = logging.getLogger(__name__)
 
 
 class QueuePublicationError(Exception):
@@ -195,11 +197,19 @@ def create_consultation(
             task_id=task_id,
         )
     except Exception as exc:
-        fail_consultation(
-            task_id,
-            {"finished_at": datetime.now(UTC).isoformat()},
-            QueuePublicationError("A fila de consultas está indisponível."),
-        )
+        try:
+            fail_consultation(
+                task_id,
+                {"finished_at": datetime.now(UTC).isoformat()},
+                QueuePublicationError("A fila de consultas está indisponível."),
+            )
+        except Exception as persistence_exc:
+            logger.warning(
+                "consultation.queue_failure_persistence_failed "
+                "task_id=%s error_type=%s",
+                task_id,
+                type(persistence_exc).__name__,
+            )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="A fila de consultas está indisponível.",

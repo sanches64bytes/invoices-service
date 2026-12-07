@@ -1,7 +1,7 @@
 # API v1
 
 Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
-serviço é `v0.1.48`.
+serviço é `v0.1.50`.
 
 Os workers usam o pool global de proxies configurado em `config proxy` ou no
 TUI. Cada consulta começa pelo próximo proxy ativo; sem proxies ativos, usa
@@ -77,6 +77,11 @@ Retorna HTTP `503` e `status: "degraded"` se essa conexão falhar; com o broker
 acessível, retorna HTTP `200` e `status: "ok"`. Essa verificação não confirma
 que um worker está ativo. Se o banco estiver indisponível, a rota pode retornar
 HTTP `500`.
+
+O worker repete a tarefa após falhas transitórias de persistência e pode
+receber novamente uma tarefa se o processo for perdido. Uma consulta já
+concluída é reutilizada sem nova extração. O polling continua lendo o estado
+persistido; enquanto o banco estiver indisponível, pode retornar erro.
 
 - `success_rate`: percentual geral de consultas concluídas com sucesso;
 - `failing_states`: UFs que tiveram ao menos uma falha no período;
@@ -222,8 +227,8 @@ Resposta da rota de polling. O campo bruto `status` pode ser:
 Em `SUCCESS`, `result` contém o documento NFC-e normalizado no contrato
 `ParsedNFe`. Ele possui campos comuns e pode conter campos opcionais da UF.
 Quando `response_type` for `summary`, a consulta detalhada falhou depois que
-o QR Code retornou dados resumidos; nesse caso, `detail_error` informa a falha
-da etapa detalhada e `error` permanece ausente.
+o QR Code retornou dados resumidos; nesse caso, `detail_error` informa o tipo
+da falha da etapa detalhada com mensagem genérica, e `error` permanece ausente.
 
 ### Variações entre estados
 
@@ -254,6 +259,7 @@ versão de `schema_version`.
 O webhook é opcional e configurado por cliente no CLI. Eventos são enviados
 somente quando a consulta termina: `consultation.completed` ou
 `consultation.failed`.
+O destino pode usar HTTP ou HTTPS e não pode conter credenciais na URL.
 
 Headers enviados:
 
@@ -283,7 +289,7 @@ Em `FAILURE`, `error` contém o tipo e a mensagem da falha:
   "attempts": 3,
   "error": {
     "type": "AMCaptchaError",
-    "message": "O captcha informado foi rejeitado pela SEFAZ-AM."
+    "message": "A consulta não pôde ser concluída."
   }
 }
 ```

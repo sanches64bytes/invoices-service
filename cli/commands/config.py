@@ -191,7 +191,7 @@ def webhook(
     ],
     url: Annotated[
         str,
-        typer.Option("--url", help="URL HTTPS que receberá os eventos."),
+        typer.Option("--url", help="URL HTTP/HTTPS que receberá os eventos."),
     ],
     webhook_token: Annotated[
         str | None,

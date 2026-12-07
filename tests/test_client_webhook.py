@@ -7,7 +7,13 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from cli.commands.config import clear_client_webhook, webhook
-from persistence.clients import clear_webhook, configure_webhook, validate_webhook_url
+from persistence.clients import (
+    clear_webhook,
+    configure_webhook,
+    save_webhook,
+    update_client,
+    validate_webhook_url,
+)
 from persistence.models import ClientRecord
 
 
@@ -89,9 +95,50 @@ class ConfigureWebhookTests(TestCase):
         engine.dispose()
 
     def test_rejects_invalid_url(self) -> None:
-        for url in ("http://example.test", "https://user:pass@example.test"):
+        for url in (
+            "ftp://example.test",
+            "https://user:pass@example.test",
+            "http://user:pass@example.test",
+        ):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 validate_webhook_url(url)
+
+        for url in ("http://example.test/hook", "https://example.test/hook"):
+            with self.subTest(url=url):
+                self.assertEqual(validate_webhook_url(url), url)
+
+    def test_all_webhook_writes_validate_url_and_preserve_client_status(self) -> None:
+        engine = create_engine("sqlite:///:memory:")
+        ClientRecord.__table__.create(engine)
+        sessions = sessionmaker(bind=engine, expire_on_commit=False)
+        with sessions.begin() as session:
+            session.add(
+                ClientRecord(client_id=7, auth_token_hash="a" * 64, enabled=False)
+            )
+
+        with patch("persistence.clients.SessionLocal", sessions):
+            saved = save_webhook(
+                client_id=7,
+                webhook_url="http://example.test/hook",
+                webhook_token="test-token",
+            )
+            self.assertFalse(saved.enabled)
+            self.assertEqual(saved.webhook_url, "http://example.test/hook")
+            updated = update_client(7, webhook_url="https://example.test/new")
+            self.assertFalse(updated.enabled)
+            self.assertEqual(updated.webhook_url, "https://example.test/new")
+            for write in (
+                lambda: save_webhook(
+                    client_id=7,
+                    webhook_url="ftp://example.test/hook",
+                    webhook_token="test-token",
+                ),
+                lambda: update_client(7, webhook_url="ftp://example.test/hook"),
+            ):
+                with self.assertRaises(ValueError):
+                    write()
+
+        engine.dispose()
 
     @patch("cli.commands.config.configure_webhook")
     @patch("cli.commands.config.init_db")

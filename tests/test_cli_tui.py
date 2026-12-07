@@ -279,14 +279,14 @@ class TextualInterfaceTests(IsolatedAsyncioTestCase):
             await pilot.pause()
             screen = app.screen
             self.assertFalse(screen.query_one("#rotate-webhook-token", Checkbox).value)
-            screen.query_one("#webhook-url", Input).value = "http://example.test/hook"
+            screen.query_one("#webhook-url", Input).value = "ftp://example.test/hook"
             screen.query_one("#save-webhook", Button).press()
             await pilot.pause()
             self.assertIsInstance(app.screen, WebhookScreen)
-            screen.query_one("#webhook-url", Input).value = "https://example.test/new"
+            screen.query_one("#webhook-url", Input).value = "http://example.test/new"
             screen.query_one("#save-webhook", Button).press()
             await pilot.pause()
-            self.assertEqual(results, [("https://example.test/new", False)])
+            self.assertEqual(results, [("http://example.test/new", False)])
 
             app.push_screen(
                 WebhookScreen("https://example.test/new", has_token=True),

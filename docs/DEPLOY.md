@@ -54,6 +54,11 @@ CAPTCHAAI_MAX_CONCURRENT=2 .venv/bin/celery -A config.celery.app worker \
 O valor de `--concurrency` deve ser igual ao de `CAPTCHAAI_MAX_CONCURRENT`.
 Não misture a fila `captcha` com a fila geral do worker de consultas.
 
+As consultas usam confirmação tardia na fila. Se um processo worker se perder,
+o broker pode reenviar a tarefa. Falhas transitórias do banco são repetidas com
+espera progressiva; mantenha o worker de consultas ativo durante a recuperação
+do banco.
+
 Após alterar código de `services`, `config` ou `repositories`, reinicie os
 workers. Workers antigos mantêm o código carregado em memória.
 

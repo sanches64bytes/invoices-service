@@ -98,8 +98,8 @@ class WebhookScreen(ModalScreen[tuple[str, bool]]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="webhook-dialog"):
-            yield Label("URL HTTPS do webhook")
-            yield Input(value=self.url, placeholder="https://...", id="webhook-url")
+            yield Label("URL HTTP/HTTPS do webhook")
+            yield Input(value=self.url, placeholder="http(s)://...", id="webhook-url")
             if self.has_token and self.url:
                 yield Checkbox("Gerar novo token do webhook", id="rotate-webhook-token")
             else:

@@ -193,7 +193,8 @@ Comandos adicionais de gerenciamento:
 aleatório e exibe o valor bruto somente nessa execução. O token não é
 recuperável depois, pois o banco armazena apenas o hash.
 
-No TUI, a edição do webhook exige uma URL HTTPS sem credenciais embutidas.
+No CLI e no TUI, o webhook aceita URL HTTP ou HTTPS sem credenciais embutidas.
 Um token é gerado automaticamente ao criar o webhook. Para renovar o token,
 marque "Gerar novo token do webhook" na edição. A remoção apaga URL e token
 sem alterar o estado ativo/inativo do cliente.
+Configurar ou editar o webhook também não altera esse estado.

@@ -128,18 +128,27 @@ class WorkerTests(TestCase):
 
     def test_database_failure_on_completion_is_retried(self) -> None:
         with (
-            patch("services.tasks.init_db"),
+            patch(
+                "services.tasks.init_db",
+                side_effect=[
+                    None,
+                    DatabaseOperationalError("init", None, Exception()),
+                    None,
+                    None,
+                ],
+            ) as init,
             patch(
                 "services.tasks.get_consultation",
                 return_value=SimpleNamespace(status="PENDING"),
             ),
             patch("services.tasks.safe_update"),
             patch("services.tasks.NFCeQuery.from_values"),
-            patch("services.tasks.consult_nfce"),
+            patch("services.tasks.consult_nfce") as consult,
             patch("services.tasks.serialize_invoice", return_value={}),
             patch(
                 "services.tasks.complete_consultation",
                 side_effect=[
+                    DatabaseOperationalError("update", None, Exception()),
                     DatabaseOperationalError("update", None, Exception()),
                     None,
                 ],
@@ -152,7 +161,17 @@ class WorkerTests(TestCase):
                 args=("35" + "0" * 42,), task_id="test-task"
             )
         self.assertTrue(result.successful())
-        self.assertEqual(complete.call_count, 2)
+        self.assertEqual(init.call_count, 4)
+        self.assertEqual(complete.call_count, 3)
+        consult.assert_called_once()
+        self.assertEqual(
+            complete.call_args_list[0].args[2],
+            complete.call_args_list[2].args[2],
+        )
+        self.assertEqual(
+            complete.call_args_list[0].args[1],
+            complete.call_args_list[2].args[1],
+        )
         fail.assert_not_called()
         webhook.assert_called_once()
 

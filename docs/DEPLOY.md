@@ -57,7 +57,10 @@ Não misture a fila `captcha` com a fila geral do worker de consultas.
 As consultas usam confirmação tardia na fila. Se um processo worker se perder,
 o broker pode reenviar a tarefa. Falhas transitórias do banco são repetidas com
 espera progressiva; mantenha o worker de consultas ativo durante a recuperação
-do banco.
+do banco. Quando o banco falha ao gravar uma consulta já extraída, o resultado
+normalizado é transportado na mensagem de retry para evitar nova consulta ao
+portal. Proteja o Redis, que também armazena os argumentos e resultados das
+tarefas.
 
 Após alterar código de `services`, `config` ou `repositories`, reinicie os
 workers. Workers antigos mantêm o código carregado em memória.

@@ -1,7 +1,7 @@
 # API v1
 
 Documentação da API HTTP para consulta assíncrona de NFC-e. A versão do
-serviço é `v0.1.50`.
+serviço é `v0.1.51`.
 
 Os workers usam o pool global de proxies configurado em `config proxy` ou no
 TUI. Cada consulta começa pelo próximo proxy ativo; sem proxies ativos, usa
@@ -79,9 +79,11 @@ que um worker está ativo. Se o banco estiver indisponível, a rota pode retorna
 HTTP `500`.
 
 O worker repete a tarefa após falhas transitórias de persistência e pode
-receber novamente uma tarefa se o processo for perdido. Uma consulta já
-concluída é reutilizada sem nova extração. O polling continua lendo o estado
-persistido; enquanto o banco estiver indisponível, pode retornar erro.
+receber novamente uma tarefa se o processo for perdido. Se a extração terminou
+e falhou apenas a gravação, o retry reutiliza o resultado já extraído. Uma
+consulta já concluída também é reutilizada sem nova extração. O polling
+continua lendo o estado persistido; enquanto o banco estiver indisponível,
+pode retornar erro.
 
 - `success_rate`: percentual geral de consultas concluídas com sucesso;
 - `failing_states`: UFs que tiveram ao menos uma falha no período;

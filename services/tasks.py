@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, datetime
 
+from celery.exceptions import Retry
 from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError
 
 from config.celery import app
@@ -77,6 +78,8 @@ def consult_nfce_task(
     qr_code: str | None = None,
     submitted_at: str | None = None,
     client_id: int | None = None,
+    completed_result: dict[str, object] | None = None,
+    completed_metadata: dict[str, object] | None = None,
 ) -> dict[str, object]:
     """Execute an NFC-e consultation in a Celery worker."""
 
@@ -86,16 +89,20 @@ def consult_nfce_task(
     if client_id is not None:
         client_id = int(client_id)
     state = STATE_BY_CODE.get(access_key[:2], access_key[:2])
-    metadata: dict[str, object] = {
-        "state": state,
-        "response_type": response_type_for_state(state),
-        "attempts": 0,
-        "submitted_at": submitted_at or _now(),
-        "started_at": _now(),
-        "finished_at": None,
-        "error_type": None,
-        "error_message": None,
-    }
+    metadata: dict[str, object] = (
+        completed_metadata.copy()
+        if completed_metadata
+        else {
+            "state": state,
+            "response_type": response_type_for_state(state),
+            "attempts": 0,
+            "submitted_at": submitted_at or _now(),
+            "started_at": _now(),
+            "finished_at": None,
+            "error_type": None,
+            "error_message": None,
+        }
+    )
     task_id = task.request.id
 
     def on_attempt(attempt: int) -> None:
@@ -134,20 +141,38 @@ def consult_nfce_task(
             },
         )
 
-        def on_partial(detail_error: Exception) -> None:
-            metadata["response_type"] = "summary"
-            metadata["error_type"] = type(detail_error).__name__
-            metadata["error_message"] = PUBLIC_ERROR_MESSAGE
+        if completed_result is None:
 
-        invoice = consult_nfce(
-            NFCeQuery.from_values(access_key=access_key, qr_code=qr_code),
-            on_attempt=on_attempt,
-            on_partial=on_partial,
-        )
-        data = serialize_invoice(invoice)
-        metadata["finished_at"] = _now()
-        complete_consultation(task_id, metadata, data)
+            def on_partial(detail_error: Exception) -> None:
+                metadata["response_type"] = "summary"
+                metadata["error_type"] = type(detail_error).__name__
+                metadata["error_message"] = PUBLIC_ERROR_MESSAGE
+
+            invoice = consult_nfce(
+                NFCeQuery.from_values(access_key=access_key, qr_code=qr_code),
+                on_attempt=on_attempt,
+                on_partial=on_partial,
+            )
+            data = serialize_invoice(invoice)
+            metadata["finished_at"] = _now()
+        else:
+            data = completed_result
+        try:
+            complete_consultation(task_id, metadata, data)
+        except (OperationalError, InterfaceError, TimeoutError) as exc:
+            retry_kwargs = {
+                **(task.request.kwargs or {}),
+                "completed_result": data,
+                "completed_metadata": metadata,
+            }
+            raise task.retry(
+                exc=exc,
+                kwargs=retry_kwargs,
+                countdown=min(60, 2 ** min(task.request.retries, 6)),
+            ) from exc
     except OperationalError, InterfaceError, TimeoutError:
+        raise
+    except Retry:
         raise
     except Exception as exc:
         metadata["finished_at"] = _now()

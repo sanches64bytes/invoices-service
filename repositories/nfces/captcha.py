@@ -5,11 +5,16 @@ from io import BytesIO
 from urllib.parse import parse_qs, urlparse
 
 from bs4 import BeautifulSoup
+from celery.exceptions import TimeoutError as CeleryTimeoutError
+from kombu.exceptions import OperationalError as BrokerOperationalError
 from PIL import Image
+from redis.exceptions import RedisError
 
 from config.settings import settings
 
 from .proxy import ProxyConfig
+
+CAPTCHA_TASK_TIMEOUT = 600
 
 
 def solve_image(image: bytes, proxy: ProxyConfig | None = None) -> str | None:
@@ -29,11 +34,14 @@ def solve_image(image: bytes, proxy: ProxyConfig | None = None) -> str | None:
         from services.tasks import solve_captcha_image_task
 
         proxy_parameters = proxy.captchaai_parameters() if proxy else None
-        result = solve_captcha_image_task.apply_async(
-            args=(image, proxy_parameters), queue="captcha"
-        )
-        with allow_join_result():
-            return result.get()
+        try:
+            result = solve_captcha_image_task.apply_async(
+                args=(image, proxy_parameters), queue="captcha"
+            )
+            with allow_join_result():
+                return result.get(timeout=CAPTCHA_TASK_TIMEOUT)
+        except CeleryTimeoutError, BrokerOperationalError, RedisError:
+            return None
 
     from services.captchaai import solve_image as captchaai_solve_image
 
@@ -103,13 +111,13 @@ def solve_site_challenge(
                 queue="captcha",
             )
             with allow_join_result():
-                result = result.get()
+                result = result.get(timeout=CAPTCHA_TASK_TIMEOUT)
         else:
             if proxy_parameters:
                 result = solve(kind, parameters, proxy_parameters=proxy_parameters)
             else:
                 result = solve(kind, parameters)
-    except CaptchaAIError:
+    except CaptchaAIError, CeleryTimeoutError, BrokerOperationalError, RedisError:
         return None
     if not result:
         return None
@@ -117,13 +125,21 @@ def solve_site_challenge(
     return token.strip() if isinstance(token, str) and token.strip() else None
 
 
-def remote_candidate(image: Image.Image, lengths: range | set[int]) -> str | None:
+def remote_candidate(
+    image: Image.Image,
+    lengths: range | set[int],
+    proxy: ProxyConfig | None = None,
+) -> str | None:
     if not settings.captchaai_api_key.get_secret_value().strip():
         return None
     buffer = BytesIO()
     image.save(buffer, format="PNG")
     try:
-        value = solve_image(buffer.getvalue())
+        value = (
+            solve_image(buffer.getvalue(), proxy=proxy)
+            if proxy
+            else solve_image(buffer.getvalue())
+        )
     except Exception as exc:
         from services.captchaai import CaptchaAIError
 

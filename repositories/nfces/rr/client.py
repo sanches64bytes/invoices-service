@@ -51,7 +51,9 @@ def _request(
     return response
 
 
-def _captcha_candidates(page: BeautifulSoup, client: httpx.Client) -> list[str]:
+def _captcha_candidates(
+    page: BeautifulSoup, client: httpx.Client, proxy: ProxyConfig | None = None
+) -> list[str]:
     candidates: dict[str, float] = {}
     config = (
         "--psm {psm} -c tessedit_char_whitelist="
@@ -67,7 +69,7 @@ def _captcha_candidates(page: BeautifulSoup, client: httpx.Client) -> list[str]:
             original = Image.open(BytesIO(response.content)).convert("L")
         except OSError, RetryableRRError:
             continue
-        remote = remote_candidate(original, set(range(4, 11)))
+        remote = remote_candidate(original, set(range(4, 11)), proxy=proxy)
         if remote:
             return [remote]
         enlarged = original.resize(
@@ -135,7 +137,9 @@ def _query_qr(client: httpx.Client, access_key: str, qr_code: str) -> BeautifulS
     return page
 
 
-def _query_key(client: httpx.Client, access_key: str) -> BeautifulSoup:
+def _query_key(
+    client: httpx.Client, access_key: str, proxy: ProxyConfig | None = None
+) -> BeautifulSoup:
     initial = _response_page(_request(client, "GET", CONSULTATION_PATH))
     form = initial.select_one("form#MAINFORM")
     if form is None:
@@ -146,7 +150,7 @@ def _query_key(client: httpx.Client, access_key: str) -> BeautifulSoup:
         for node in form.find_all("input")
         if node.get("name") and node.get("type") == "hidden"
     }
-    for captcha in _captcha_candidates(initial, client)[:5]:
+    for captcha in _captcha_candidates(initial, client, proxy)[:5]:
         fields["GXState"] = json.dumps(
             _gx_state(initial, captcha_valid=True), separators=(",", ":")
         )
@@ -216,7 +220,7 @@ def collect(
                 page = (
                     _query_qr(client, access_key, qr_code)
                     if qr_code
-                    else _query_key(client, access_key)
+                    else _query_key(client, access_key, proxy)
                 )
                 return parser.parse_rr_nfce_html(
                     page, access_key=access_key, qr_code=qr_code

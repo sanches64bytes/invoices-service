@@ -25,7 +25,9 @@ com timeout HTTP de 15 segundos por requisição. Erros são sanitizados.
 
 `CAPTCHAAI_MAX_CONCURRENT` limita as soluções simultâneas no worker dedicado.
 As consultas Celery encaminham CAPTCHA de imagem e desafios de site para a fila
-`captcha` e continuam quando a tarefa de solução retorna. O worker dessa fila
+`captcha` e aguardam no máximo 600 segundos pela tarefa. Se a espera expirar ou
+a fila ficar indisponível, o CAPTCHA de imagem volta ao OCR local; desafios de
+site seguem o tratamento já previsto pelo cliente estadual. O worker dessa fila
 deve ser iniciado com pool de threads e a mesma concorrência configurada.
 
 O módulo é reutilizável. Os clientes estaduais usam `solve_site_challenge`
@@ -62,8 +64,8 @@ Os parâmetros usam os nomes da documentação do provedor. reCAPTCHA recebe
 Friendly Captcha e Turnstile recebem `sitekey`, `pageurl`. CaptchaFox também
 exige `proxy` e `proxytype`; Cloudflare Challenge exige estes e `pageurl`.
 Quando a consulta estadual usa um proxy, os campos `proxy` e `proxytype` são
-enviados ao solver junto com o desafio. Isso mantém a afinidade de IP entre o
-portal e o CaptchaAI; o transporte HTTP do próprio módulo continua usando
+enviados ao solver junto com o desafio de site ou a imagem. Isso mantém a
+afinidade de IP entre o portal e o CaptchaAI; o transporte HTTP do módulo usa
 `trust_env=False`.
 
 Normal e grid recebem bytes em `image`; grid exige `grid_size`, `instructions`.

@@ -51,7 +51,9 @@ def _page(response: httpx.Response) -> BeautifulSoup:
     return BeautifulSoup(response.content, "html.parser")
 
 
-def _captcha_candidates(client: httpx.Client, page: BeautifulSoup) -> list[str]:
+def _captcha_candidates(
+    client: httpx.Client, page: BeautifulSoup, proxy: ProxyConfig | None = None
+) -> list[str]:
     image = page.select_one("img[alt='CAPTCHA de imagem']")
     sid = page.select_one("input[name='captcha_sid']")
     if image is None or sid is None:
@@ -64,7 +66,7 @@ def _captcha_candidates(client: httpx.Client, page: BeautifulSoup) -> list[str]:
             "Não foi possível carregar o CAPTCHA da SEFAZ-PR."
         ) from exc
 
-    remote = remote_candidate(original, set(range(4, 9)))
+    remote = remote_candidate(original, set(range(4, 9)), proxy=proxy)
     if remote:
         return [remote]
     enlarged = original.resize(
@@ -172,10 +174,12 @@ def _query_qr(client: httpx.Client, access_key: str, qr_code: str) -> ParsedNFe:
     return parser.parse_pr_nfce_html(page, qr_code=qr_code)
 
 
-def _query_key(client: httpx.Client, access_key: str) -> ParsedNFe:
+def _query_key(
+    client: httpx.Client, access_key: str, proxy: ProxyConfig | None = None
+) -> ParsedNFe:
     start = _page(_request(client, "GET", KEY_PATH))
     action, fields = _key_form(start, access_key)
-    for captcha in _captcha_candidates(client, start):
+    for captcha in _captcha_candidates(client, start, proxy):
         payload = {**fields, "captcha_response": captcha}
         result = _page(
             _request(
@@ -233,7 +237,7 @@ def collect(
                         logger.warning(
                             "pr_nfce.qr_failed code=%s", getattr(exc, "code", "error")
                         )
-                return _query_key(client, access_key)
+                return _query_key(client, access_key, proxy)
         except (RetryablePRError, PRPortalPageError, PRCaptchaError) as exc:
             last_error = exc
             logger.warning(

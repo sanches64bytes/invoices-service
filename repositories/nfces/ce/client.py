@@ -74,7 +74,9 @@ def _form(page: BeautifulSoup) -> tuple[str, dict[str, str]]:
     return urljoin(form_url, action), fields
 
 
-def _captcha_candidates(client: httpx.Client, page: BeautifulSoup) -> list[str]:
+def _captcha_candidates(
+    client: httpx.Client, page: BeautifulSoup, proxy: ProxyConfig | None = None
+) -> list[str]:
     image = page.find("img", id="captcha_CaptchaImage")
     image_path = image.get("src") if image else None
     if not image_path:
@@ -87,7 +89,7 @@ def _captcha_candidates(client: httpx.Client, page: BeautifulSoup) -> list[str]:
             "Não foi possível carregar o captcha da SEFAZ-CE."
         ) from exc
 
-    remote = remote_candidate(original, {4})
+    remote = remote_candidate(original, {4}, proxy=proxy)
     if remote:
         return [remote]
     enlarged = original.resize(
@@ -168,7 +170,10 @@ def _query_qr(client: httpx.Client, access_key: str, qr_code: str) -> ParsedNFe:
 
 
 def _query_detailed(
-    client: httpx.Client, access_key: str, captcha_index: int = 0
+    client: httpx.Client,
+    access_key: str,
+    captcha_index: int = 0,
+    proxy: ProxyConfig | None = None,
 ) -> BeautifulSoup:
     initial_response = _request(client, "GET", CONSULTATION_PATH)
     initial = _page(initial_response)
@@ -179,7 +184,7 @@ def _query_detailed(
             "acompanhamentoForm:j_idt54": "Consulta Completa",
         }
     )
-    candidates = _captcha_candidates(client, initial)
+    candidates = _captcha_candidates(client, initial, proxy)
     captcha = candidates[captcha_index % len(candidates)]
     fields["acompanhamentoForm:codigoAcesso"] = captcha
     result = _page(_request(client, "POST", action, data=fields))
@@ -229,7 +234,7 @@ def collect(
                 if qr_code:
                     summary = _query_qr(client, access_key, qr_code)
                 try:
-                    detailed = _query_detailed(client, access_key, attempt - 1)
+                    detailed = _query_detailed(client, access_key, attempt - 1, proxy)
                 except RetryableCEError as exc:
                     if summary is not None:
                         raise SummaryFallbackError(summary, exc) from exc

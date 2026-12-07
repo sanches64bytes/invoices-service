@@ -76,7 +76,9 @@ def _is_captcha_page(page: BeautifulSoup) -> bool:
     return bool(page.select_one("form#form_nfce input[name='sefin_response']"))
 
 
-def _captcha_candidates(page: BeautifulSoup) -> list[str]:
+def _captcha_candidates(
+    page: BeautifulSoup, proxy: ProxyConfig | None = None
+) -> list[str]:
     image = page.select_one("form#form_nfce img[src^='data:image']")
     if image is None:
         raise ROPortalPageError("A imagem de CAPTCHA da SEFIN-RO não foi encontrada.")
@@ -92,7 +94,7 @@ def _captcha_candidates(page: BeautifulSoup) -> list[str]:
             "Não foi possível carregar o CAPTCHA da SEFIN-RO."
         ) from exc
 
-    remote = remote_candidate(original, set(range(4, 9)))
+    remote = remote_candidate(original, set(range(4, 9)), proxy=proxy)
     if remote:
         return [remote]
     enlarged = original.resize(
@@ -170,7 +172,10 @@ def _request_detail(client: httpx.Client) -> BeautifulSoup:
 
 
 def _query_detailed(
-    client: httpx.Client, access_key: str, qr_code: str | None
+    client: httpx.Client,
+    access_key: str,
+    qr_code: str | None,
+    proxy: ProxyConfig | None = None,
 ) -> BeautifulSoup:
     initial = _request(client, access_key=access_key, qr_code=qr_code)
     if not _is_captcha_page(initial):
@@ -180,7 +185,7 @@ def _query_detailed(
     for rotation in range(1, CAPTCHA_ROTATIONS + 1):
         if rotation > 1:
             initial = _request(client, access_key=access_key, qr_code=qr_code)
-        candidates = _captcha_candidates(initial)
+        candidates = _captcha_candidates(initial, proxy)
         token_node = initial.select_one("input[name='csrf_token']")
         if token_node is None:
             raise ROPortalPageError("O token CSRF da SEFIN-RO não foi encontrado.")
@@ -237,7 +242,7 @@ def collect(
             if proxy:
                 options["proxy"] = proxy.httpx_proxy()
             with httpx.Client(**options) as client:
-                page = _query_detailed(client, access_key, qr_code)
+                page = _query_detailed(client, access_key, qr_code, proxy)
                 return parser.parse_ro_nfce_html(
                     page,
                     access_key=access_key,
